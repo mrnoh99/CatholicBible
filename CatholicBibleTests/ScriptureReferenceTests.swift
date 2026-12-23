@@ -119,4 +119,34 @@ final class ScriptureReferenceTests: XCTestCase {
         XCTAssertEqual(bookID, "na")
         XCTAssertEqual(segs.count, 4)
     }
+
+    // MARK: - 매일미사 자료의 예외 표기
+
+    /// 장이 하나뿐인 책은 절만 적는다. 7을 장 번호로 읽으면 안 된다.
+    func testSingleChapterBooks() {
+        let c = ScriptureReference.parse("필레 7-20")
+        XCTAssertEqual(c?.chapter, 1)
+        XCTAssertEqual(c?.verseStart, 7)
+        XCTAssertEqual(c?.verseEnd, 20)
+
+        let segs = ScriptureReference.segmentList("유다 17.20ㄴ-25")?.segments ?? []
+        XCTAssertEqual(segs.map(\.chapter), [1, 1])
+        XCTAssertEqual(segs.map(\.low), [17, 20])
+        XCTAssertEqual(segs.map(\.high), [17, 25])
+    }
+
+    func testPeriodInsteadOfComma() {
+        let segs = ScriptureReference.segmentList("창세 49.1-2.8-10")?.segments ?? []
+        XCTAssertEqual(segs.map(\.chapter), [49, 49])
+        XCTAssertEqual(segs.map(\.low), [1, 8])
+
+        let crossing = ScriptureReference.segmentList("마르 8,34―9.1")?.segments ?? []
+        XCTAssertEqual(crossing.map(\.chapter), [8, 9])
+        XCTAssertEqual(crossing.last?.high, 1)
+    }
+
+    func testDiscontinuousEndIsNotMistakenForChapter() {
+        let segs = ScriptureReference.segmentList("예레 26,11-16.24")?.segments ?? []
+        XCTAssertEqual(segs.map(\.chapter), [26, 26])
+    }
 }

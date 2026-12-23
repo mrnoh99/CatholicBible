@@ -26,10 +26,27 @@ final class LiturgyStoreTests: XCTestCase {
             if date == holySaturday { continue }
             let day = store.stored(date)
             XCTAssertFalse(day?.title?.isEmpty ?? true, LDate.key(date))
-            for role in ["제1독서", "복음"] {
-                let reading = day?.readings.first { $0.role == role }
-                XCTAssertNotNil(reading.flatMap { ScriptureReference.segmentList($0.reference) },
-                                "\(LDate.key(date)) \(role): \(reading?.reference ?? "없음")")
+            for role in ["제1독서", "화답송", "복음"] {
+                XCTAssertTrue(day?.readings.contains { $0.role == role } ?? false, "\(LDate.key(date)) \(role)")
+            }
+        }
+    }
+
+    /// 모든 해의 모든 성구를 앱이 읽을 수 있어야 본문 미리보기와 '본문 열기'가 된다.
+    func testEveryReferenceIsReadable() async {
+        let store = await loadedStore()
+        for (day, entry) in store.days {
+            for reading in entry.readings where !reading.reference.isEmpty {
+                let label = "\(day) \(reading.role): \(reading.reference)"
+                guard let (bookID, segments) = ScriptureReference.segmentList(reading.reference),
+                      let book = Bible.book(bookID) else {
+                    XCTFail(label)
+                    continue
+                }
+                for segment in segments {
+                    XCTAssertTrue((1...book.chapterCount).contains(segment.chapter), label)
+                    XCTAssertLessThanOrEqual(segment.low, segment.high, label)
+                }
             }
         }
     }
