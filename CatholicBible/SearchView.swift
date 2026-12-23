@@ -119,7 +119,7 @@ struct SearchView: View {
     @State private var totalSearchCount = 0 {
         didSet {
             if oldValue != totalSearchCount {
-                print("[DEBUG] totalSearchCount: \(oldValue) → \(totalSearchCount)")
+                dprint("[DEBUG] totalSearchCount: \(oldValue) → \(totalSearchCount)")
             }
         }
     }
@@ -1711,8 +1711,8 @@ struct SearchView: View {
                 let editionsToSearch = store.loadedEditions.filter { edition in
                     selectedAnnotationEditionIDs.contains(edition.id)
                 }
-                print("[SearchView] 선택된 판본: \(selectedAnnotationEditionIDs)")
-                print("[SearchView] 검색 대상: \(editionsToSearch.map { $0.id })")
+                dprint("[SearchView] 선택된 판본: \(selectedAnnotationEditionIDs)")
+                dprint("[SearchView] 검색 대상: \(editionsToSearch.map { $0.id })")
 
                 currentOffset = 0
                 currentSearchQuery = text
@@ -1735,39 +1735,39 @@ struct SearchView: View {
                     }
 
                     guard !Task.isCancelled else { return }
-                    print("[SearchView] 주석 검색 결과 설정: \(count)개")
+                    dprint("[SearchView] 주석 검색 결과 설정: \(count)개")
                     totalSearchCount = count
 
                     // 초기 결과 로드
-                    print("[SearchView] 결과 로드 시작...")
+                    dprint("[SearchView] 결과 로드 시작...")
                     let hits: [SearchHit]
                     if editionsToSearch.count > 1 {
-                        print("[SearchView] 여러 판본 검색...")
+                        dprint("[SearchView] 여러 판본 검색...")
                         hits = await store.searchAllAnnotationsWithOffset(text, editions: editionsToSearch, offset: 0, limit: searchPageSize)
                     } else if let edition = editionsToSearch.first {
-                        print("[SearchView] 단일 판본 검색: \(edition.id)")
+                        dprint("[SearchView] 단일 판본 검색: \(edition.id)")
                         hits = await store.searchAnnotationsWithOffset(text, edition: edition, offset: 0, limit: searchPageSize)
-                        print("[SearchView] 단일 판본 검색 완료")
+                        dprint("[SearchView] 단일 판본 검색 완료")
                     } else {
-                        print("[SearchView] 판본 없음")
+                        dprint("[SearchView] 판본 없음")
                         hits = []
                     }
-                    print("[SearchView] 결과 로드 완료")
+                    dprint("[SearchView] 결과 로드 완료")
 
                     guard !Task.isCancelled else { return }
-                    print("[SearchView] hits 개수: \(hits.count)")
+                    dprint("[SearchView] hits 개수: \(hits.count)")
                     var filteredHits = hits
                     if isExactMatch {
                         filteredHits = hits.filter { findExactMatches($0.text, term: text) }
                     }
-                    print("[SearchView] filteredHits 개수: \(filteredHits.count)")
+                    dprint("[SearchView] filteredHits 개수: \(filteredHits.count)")
                     previousResults = filteredHits
                     results = filteredHits
                     currentOffset = filteredHits.count
                     addToTextSearchHistory(text)
                     hasSearched = true
                     isSearching = false
-                    print("[SearchView] 최종 표시 결과: \(results.count)개")
+                    dprint("[SearchView] 최종 표시 결과: \(results.count)개")
                 }
                 return
             }
@@ -2014,19 +2014,19 @@ struct SearchView: View {
         hasSearched = false
         scope = .current  // 기본 범위로 리셋
 
-        print("[DEBUG] performSearchAction: input='\(input)', currentScope=\(scope)")
+        dprint("[DEBUG] performSearchAction: input='\(input)', currentScope=\(scope)")
 
         // Auto-detect format and execute search directly
         if let references = parseReferences(input) {
-            print("[DEBUG] parseReferences succeeded: \(references)")
+            dprint("[DEBUG] parseReferences succeeded: \(references)")
             // It's a reference format - execute reference search
             mode = .reference
             performReferenceSearch(references, scope: scope)
         } else {
-            print("[DEBUG] parseReferences failed, treating as text search")
+            dprint("[DEBUG] parseReferences failed, treating as text search")
             mode = .text
             if isCommentarySearchEnabled {
-                print("[DEBUG] 주석 검색 실행")
+                dprint("[DEBUG] 주석 검색 실행")
                 performTextSearch(input, scope: .commentary)
                 scope = .commentary
             } else {

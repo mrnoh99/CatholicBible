@@ -126,7 +126,7 @@ struct BackupSettingsView: View {
                             }
                         }
                     case .failure(let error):
-                        print("폴더 선택 실패: \(error)")
+                        dprint("폴더 선택 실패: \(error)")
                     }
                 }
             )

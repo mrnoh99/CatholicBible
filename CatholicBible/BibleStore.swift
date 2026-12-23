@@ -132,10 +132,10 @@ final class BibleStore {
         let candidates: [(String, URL)] = Editions.all.compactMap { edition in
             let resourceName = "BibleText_\(edition.id)"
             if let url = Bundle.main.url(forResource: resourceName, withExtension: "json") {
-                print("✅ 번들에서 찾음: \(resourceName)")
+                dprint("✅ 번들에서 찾음: \(resourceName)")
                 return (edition.id, url)
             } else {
-                print("❌ 번들에서 못 찾음: \(resourceName)")
+                dprint("❌ 번들에서 못 찾음: \(resourceName)")
                 return nil
             }
         }
@@ -154,12 +154,12 @@ final class BibleStore {
 
                 // 실제 로드 작업
                 guard let data = try? Data(contentsOf: url, options: .mappedIfSafe) else {
-                    print("❌ 데이터 읽기 실패: \(editionID)")
+                    dprint("❌ 데이터 읽기 실패: \(editionID)")
                     continue
                 }
 
                 guard let file = try? JSONDecoder().decode(BibleTextFile.self, from: data) else {
-                    print("❌ JSON 디코딩 실패: \(editionID)")
+                    dprint("❌ JSON 디코딩 실패: \(editionID)")
                     continue
                 }
 
@@ -201,7 +201,7 @@ final class BibleStore {
                        let headingsData = try? Data(contentsOf: headingsURL, options: .mappedIfSafe),
                        let headingsFile = try? JSONDecoder().decode(HeadingsFile.self, from: headingsData) {
                         headingsFromFile = headingsFile.headings
-                        print("📖 \(editionID) headings 로드: KnbHeadings_ko.json")
+                        dprint("📖 \(editionID) headings 로드: KnbHeadings_ko.json")
                     }
                 }
 
@@ -209,13 +209,13 @@ final class BibleStore {
                 var annotations: [String: [String: [String: String]]] = [:]
                 var titles: [String: [String: [String: String]]] = [:]
                 let annotationFileName = BibleStore.annotationFileName(for: editionID)
-                print("📝 주석 로드 시도: \(editionID) → \(annotationFileName).json")
+                dprint("📝 주석 로드 시도: \(editionID) → \(annotationFileName).json")
 
                 if let annotationURL = Bundle.main.url(forResource: annotationFileName, withExtension: "json"),
                    let annotationData = try? Data(contentsOf: annotationURL, options: .mappedIfSafe) {
                     do {
                         let annotationFile = try JSONDecoder().decode(AnnotationFile.self, from: annotationData)
-                        print("✅ \(editionID) 주석 로드 성공")
+                        dprint("✅ \(editionID) 주석 로드 성공")
 
                         // 주석 로드 (새 구조: AnnotationEntry 배열을 텍스트 사전으로 변환)
                         if let annots = annotationFile.annotations {
@@ -256,10 +256,10 @@ final class BibleStore {
                             }
                         }
                     } catch {
-                        print("❌ \(editionID) 주석 디코딩 실패: \(error)")
+                        dprint("❌ \(editionID) 주석 디코딩 실패: \(error)")
                     }
                 } else {
-                    print("❌ \(editionID) 주석 파일 읽기 실패")
+                    dprint("❌ \(editionID) 주석 파일 읽기 실패")
                 }
 
 
@@ -297,7 +297,7 @@ final class BibleStore {
                                         titles[bookID]![chapterKey]![verseKey] = cleanHeading
                                         // Sirach 1장 특수 제목 디버그
                                         if bookID == "sir" && chapterKey == "1" && ["0", "1_intro", "1h"].contains(verseKey) {
-                                            print("📌 Sirach 1 special heading added: '\(verseKey)' → '\(cleanHeading)'")
+                                            dprint("📌 Sirach 1 special heading added: '\(verseKey)' → '\(cleanHeading)'")
                                         }
                                     }
                                 }
@@ -323,12 +323,12 @@ final class BibleStore {
                 let annotationCount = annotations.values.reduce(0) { $0 + $1.values.reduce(0) { $0 + $1.count } }
                 let titleCount = titles.values.reduce(0) { $0 + $1.values.reduce(0) { $0 + $1.count } }
                 if annotationCount > 0 {
-                    print("✅ \(editionID) 주석 개수: \(annotationCount)개, 책: \(annotations.count)개")
+                    dprint("✅ \(editionID) 주석 개수: \(annotationCount)개, 책: \(annotations.count)개")
                 } else {
-                    print("⚠️ \(editionID) 주석: 없음")
+                    dprint("⚠️ \(editionID) 주석: 없음")
                 }
                 if titleCount > 0 {
-                    print("[BibleStore] Edition '\(editionID)' has \(titleCount) titles")
+                    dprint("[BibleStore] Edition '\(editionID)' has \(titleCount) titles")
                 }
 
                 // Translation과 source 처리 (새 구조 또는 레거시 호환)
@@ -364,10 +364,10 @@ final class BibleStore {
             self.isLoaded = true
 
             // 로딩 결과 로깅
-            print("📊 로딩 완료: \(loaded.count)개 판본 로드됨")
+            dprint("📊 로딩 완료: \(loaded.count)개 판본 로드됨")
             for (editionID, editionText) in loaded {
                 let bookCount = editionText.books.count
-                print("  ✅ \(editionID): \(bookCount)권의 책")
+                dprint("  ✅ \(editionID): \(bookCount)권의 책")
             }
 
             self.loadProgress = 1.0
@@ -505,7 +505,7 @@ final class BibleStore {
             .map { SectionTitle(verse: $0.key, text: $0.value) }
             .sorted { self.compareVerseKeys($0.verse, $1.verse) }
         if edition.id == "nabre" && book.id == "gn" && chapter == 1 {
-            print("[NABRE] titles() for Genesis Ch1: \(result.count) titles, verses: \(result.map { $0.verse })")
+            dprint("[NABRE] titles() for Genesis Ch1: \(result.count) titles, verses: \(result.map { $0.verse })")
         }
         return result
     }
@@ -810,10 +810,10 @@ final class BibleStore {
     /// 주석에서 검색 결과 총 개수 파악
     func searchAnnotationsCount(_ query: String, edition: Edition) async -> Int {
         guard !query.isEmpty, let text = editions[edition.id] else {
-            print("🔍 검색 실패: edition.id=\(edition.id), 가용한 판본: \(editions.keys)")
+            dprint("🔍 검색 실패: edition.id=\(edition.id), 가용한 판본: \(editions.keys)")
             return 0
         }
-        print("🔍 검색 시도: '\(query)' in \(edition.id)")
+        dprint("🔍 검색 시도: '\(query)' in \(edition.id)")
         let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines)
         guard trimmed.count >= 1 else { return 0 }
         let order = edition.scope.books.map(\.id)
@@ -826,7 +826,7 @@ final class BibleStore {
             guard !searchQuery.isEmpty else { return 0 }
 
             var count = 0
-            print("  - 검색 범위: \(order.count)개 책, 주석 데이터 책: \(text.annotations.keys.count)개")
+            dprint("  - 검색 범위: \(order.count)개 책, 주석 데이터 책: \(text.annotations.keys.count)개")
 
             for bookID in order {
                 guard let chapters = text.annotations[bookID] else { continue }
@@ -847,7 +847,7 @@ final class BibleStore {
                     }
                 }
             }
-            print("📊 검색 결과: '\(searchQuery)' in \(edition.id) = \(count)개")
+            dprint("📊 검색 결과: '\(searchQuery)' in \(edition.id) = \(count)개")
             return count
         }.value
     }

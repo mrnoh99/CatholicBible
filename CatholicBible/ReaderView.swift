@@ -196,14 +196,14 @@ struct ReaderView: View {
                 // annotatedChapter가 0이면 primaryChapter 값으로 초기화 (처음 진입)
                 if annotatedChapter == 0 && primaryChapter > 0 {
                     annotatedChapter = primaryChapter
-                    print("📖 Switching to annotated: syncing chapter \(primaryChapter)")
+                    dprint("📖 Switching to annotated: syncing chapter \(primaryChapter)")
                 }
             } else {
                 // 본문·주석 → 한페이지/펼침으로 전환
                 // primaryChapter가 0이면 annotatedChapter 값으로 초기화 (처음 진입)
                 if primaryChapter == 0 && annotatedChapter > 0 {
                     primaryChapter = annotatedChapter
-                    print("📖 Switching from annotated: syncing chapter \(annotatedChapter)")
+                    dprint("📖 Switching from annotated: syncing chapter \(annotatedChapter)")
                 }
             }
         }
@@ -568,17 +568,17 @@ struct ReaderPane: View {
     }
     private func setChapter(_ value: Int) {
         if let linkedChapter {
-            print("      📌 setChapter(\(value)): updating linkedChapter (role=\(role))")
+            dprint("      📌 setChapter(\(value)): updating linkedChapter (role=\(role))")
             let oldValue = linkedChapter.wrappedValue
             linkedChapter.wrappedValue = value
-            print("         ✓ linkedChapter updated: \(oldValue) → \(linkedChapter.wrappedValue)")
-            print("         ✓ chapter property now returns: \(chapter)")
+            dprint("         ✓ linkedChapter updated: \(oldValue) → \(linkedChapter.wrappedValue)")
+            dprint("         ✓ chapter property now returns: \(chapter)")
         } else {
-            print("      📌 setChapter(\(value)): updating localChapter (role=\(role))")
+            dprint("      📌 setChapter(\(value)): updating localChapter (role=\(role))")
             let oldValue = localChapter
             localChapter = value
-            print("         ✓ localChapter updated: \(oldValue) → \(localChapter)")
-            print("         ✓ chapter property now returns: \(chapter)")
+            dprint("         ✓ localChapter updated: \(oldValue) → \(localChapter)")
+            dprint("         ✓ chapter property now returns: \(chapter)")
         }
     }
 
@@ -593,7 +593,7 @@ struct ReaderPane: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .onAppear {
             let linkedValue = linkedChapter?.wrappedValue ?? -1
-            print("📱 ReaderPane.onAppear: role=\(role), book=\(book.id), chapter=\(chapter), linked=\(linkedValue), local=\(localChapter)")
+            dprint("📱 ReaderPane.onAppear: role=\(role), book=\(book.id), chapter=\(chapter), linked=\(linkedValue), local=\(localChapter)")
             loadRawHeadings()
             initChapterIfNeeded()
             updateTitleMapCache()
@@ -602,22 +602,22 @@ struct ReaderPane: View {
 
             // 초기화 후 상태 불일치 재검사: chapter=0, linked≤0, local=0 시 자동 새로고침
             if chapter == 0 && linkedValue <= 0 && localChapter == 0 {
-                print("⚠️  State mismatch detected after init (chap0 linked\(linkedValue) local0) - auto-refreshing")
+                dprint("⚠️  State mismatch detected after init (chap0 linked\(linkedValue) local0) - auto-refreshing")
                 refreshCache()
             }
         }
         .onChange(of: bookID) { _, _ in
             let roleStr = role == .secondary ? "Secondary" : "Primary"
-            print("📖 \(roleStr) bookID changed: \(book.id), chapter=\(chapter), isFollower=\(isFollower), skipChapterRestore=\(skipChapterRestore), pendingChapter=\(navigation.pendingChapter ?? -1)")
+            dprint("📖 \(roleStr) bookID changed: \(book.id), chapter=\(chapter), isFollower=\(isFollower), skipChapterRestore=\(skipChapterRestore), pendingChapter=\(navigation.pendingChapter ?? -1)")
             // 캐시 무효화 (새 책의 장이 이전 책과 같은 번호일 수 있으므로 항상 무효화)
             cachedBookID = ""
             // 대기 이동이 없을 때만 장 복원 (applyPending()이 대기 장을 처리함)
             if navigation.pendingChapter == nil {
-                print("   ✓ No pending chapter, restoring from history")
+                dprint("   ✓ No pending chapter, restoring from history")
                 if !isFollower && !skipChapterRestore {
-                    print("   → Restoring chapter")
+                    dprint("   → Restoring chapter")
                     let restoredChapter = readingState.lastChapter(edition: edition, book: book)
-                    print("   → Restoring chapter \(restoredChapter) for \(book.id)")
+                    dprint("   → Restoring chapter \(restoredChapter) for \(book.id)")
                     setChapter(restoredChapter)
                     // 처음 로드 이후 책 선택 변경만 히스토리에 추가
                     if isInitialized && role == .primary {
@@ -627,17 +627,17 @@ struct ReaderPane: View {
                     // Linked secondary: ensure chapter is valid (shouldn't be 0)
                     let validChapter = max(1, readingState.lastChapter(edition: edition, book: book))
                     setChapter(validChapter)
-                    print("   ✓ Secondary linked: set chapter to \(validChapter) for \(book.id)")
+                    dprint("   ✓ Secondary linked: set chapter to \(validChapter) for \(book.id)")
                 }
                 // 또는: skipChapterRestore가 true인데도 chapter가 0이면 강제로 초기화
                 // (사이드패널 선택 후 책 선택기 선택 순서 변경 등의 엣지 케이스)
                 if skipChapterRestore && chapter == 0 {
-                    print("⚠️  skipChapterRestore=true but chapter=0 - force initializing for \(book.id)")
+                    dprint("⚠️  skipChapterRestore=true but chapter=0 - force initializing for \(book.id)")
                     let validChapter = max(1, readingState.lastChapter(edition: edition, book: book))
                     setChapter(validChapter)
                 }
             } else {
-                print("   ⏳ Pending chapter \(navigation.pendingChapter ?? -1), skipping restoration")
+                dprint("   ⏳ Pending chapter \(navigation.pendingChapter ?? -1), skipping restoration")
             }
             // 캐시 업데이트 (chapter가 같아서 onChange(of: chapter)가 안 될 수 있으므로 여기서도 함)
             updateTitleMapCache()
@@ -659,7 +659,7 @@ struct ReaderPane: View {
             if new == 0 {
                 let linkedValue = linkedChapter?.wrappedValue ?? -1
                 if linkedValue <= 0 && localChapter == 0 {
-                    print("⚠️  Chapter became 0 with linked:\(linkedValue) local:0 - auto-refreshing")
+                    dprint("⚠️  Chapter became 0 with linked:\(linkedValue) local:0 - auto-refreshing")
                     refreshCache()
                     return
                 }
@@ -720,9 +720,9 @@ struct ReaderPane: View {
         // (bookID 바인딩이 아직 업데이트되지 않았을 수 있으므로 book.id 대신 bookID 사용)
         guard navigation.pendingBookID == nil || navigation.pendingBookID == bookID else { return }
         let c = clampChapter(pending)
-        print("🔍 ReaderPane.applyPending: pending=\(pending), bookID=\(bookID), clamped=\(c), chapter before=\(chapter)")
+        dprint("🔍 ReaderPane.applyPending: pending=\(pending), bookID=\(bookID), clamped=\(c), chapter before=\(chapter)")
         setChapter(c)
-        print("🔍 ReaderPane.applyPending: chapter after=\(chapter)")
+        dprint("🔍 ReaderPane.applyPending: chapter after=\(chapter)")
         navigation.pendingChapter = nil
         scrollTarget = navigation.consumePending(forBook: bookID)
     }
@@ -775,7 +775,7 @@ struct ReaderPane: View {
     private func updateVersesCacheWithChapter(_ ch: Int) {
         if cachedChapter == ch && cachedEditionID == editionID && cachedBookID == book.id {
             if role == .secondary && ch > 0 {
-                print("   📚 Secondary cache hit: ch=\(ch), book=\(book.id), ed=\(editionID)")
+                dprint("   📚 Secondary cache hit: ch=\(ch), book=\(book.id), ed=\(editionID)")
             }
             return
         }
@@ -785,15 +785,15 @@ struct ReaderPane: View {
         if ch > 0 {
             cachedVerses = store.verses(edition: edition, book: book, chapter: ch)
             if role == .secondary {
-                print("   📚 Secondary loaded: ch=\(ch), book=\(book.id), ed=\(editionID), verses=\(cachedVerses.count)")
+                dprint("   📚 Secondary loaded: ch=\(ch), book=\(book.id), ed=\(editionID), verses=\(cachedVerses.count)")
                 if cachedVerses.isEmpty {
-                    print("      ⚠️  EMPTY: Check if \(edition.id):\(book.id):ch\(ch) exists in store")
+                    dprint("      ⚠️  EMPTY: Check if \(edition.id):\(book.id):ch\(ch) exists in store")
                 }
             }
         } else {
             cachedVerses = []
             if role == .secondary {
-                print("   📚 Secondary cleared: ch=\(ch)")
+                dprint("   📚 Secondary cleared: ch=\(ch)")
             }
         }
     }
@@ -971,7 +971,7 @@ struct ReaderPane: View {
         .frame(maxWidth: .infinity)
         .onChange(of: verses) { _, newVerses in
             if newVerses.isEmpty && role == .secondary {
-                print("🔴 Secondary panel empty: edition=\(editionID), book=\(book.id), chapter=\(chapter), cachedBookID=\(cachedBookID), cachedChapter=\(cachedChapter)")
+                dprint("🔴 Secondary panel empty: edition=\(editionID), book=\(book.id), chapter=\(chapter), cachedBookID=\(cachedBookID), cachedChapter=\(cachedChapter)")
             }
         }
     }
@@ -1072,13 +1072,13 @@ struct ReaderPane: View {
 
     private func parseBookSelection(_ picked: String) {
         let components = picked.split(separator: "-", maxSplits: 1).map(String.init)
-        print("🎯 parseBookSelection: role=\(role), picked=\(picked)")
+        dprint("🎯 parseBookSelection: role=\(role), picked=\(picked)")
         if components.count == 2, let chapterNum = Int(components[1]) {
             let newBookID = components[0]
-            print("   → setting skipChapterRestore=true (prevent lastChapter restore)")
+            dprint("   → setting skipChapterRestore=true (prevent lastChapter restore)")
             skipChapterRestore = true
 
-            print("   → setting chapter=\(chapterNum) first")
+            dprint("   → setting chapter=\(chapterNum) first")
             // Set chapter FIRST (before bookID) so onChange(of: chapter) triggers with correct value
             if let linked = linkedChapter {
                 linked.wrappedValue = chapterNum
@@ -1086,20 +1086,20 @@ struct ReaderPane: View {
                 localChapter = chapterNum
             }
 
-            print("   → setting bookID=\(newBookID)")
+            dprint("   → setting bookID=\(newBookID)")
             // Change bookID last - this triggers onChange(of: bookID) which handles cache
             bookID = newBookID
 
-            print("   ✓ Done. onChange handlers will handle cache updates")
+            dprint("   ✓ Done. onChange handlers will handle cache updates")
         } else {
-            print("   → setting bookID=\(picked)")
+            dprint("   → setting bookID=\(picked)")
             bookID = picked
         }
     }
 
     /// 캐시를 완전히 무효화하고 데이터를 다시 로드 (상태 불일치, 본문준비중 해결용)
     private func refreshCache() {
-        print("🔄 Refreshing cache for role=\(role), book=\(book.id), chapter=\(chapter), edition=\(editionID)")
+        dprint("🔄 Refreshing cache for role=\(role), book=\(book.id), chapter=\(chapter), edition=\(editionID)")
 
         // 1. Clear all caches
         cachedBookID = ""
@@ -1114,7 +1114,7 @@ struct ReaderPane: View {
         // 2. Ensure chapter is valid (not 0)
         let validChapter = chapter > 0 ? chapter : 1
         if chapter <= 0 {
-            print("   ⚠️  Chapter was \(chapter), setting to 1")
+            dprint("   ⚠️  Chapter was \(chapter), setting to 1")
             if let linked = linkedChapter {
                 linked.wrappedValue = validChapter
             } else {
@@ -1126,7 +1126,7 @@ struct ReaderPane: View {
         updateTitleMapCache()
         updateVersesCacheWithChapter(validChapter)
 
-        print("✅ Cache refreshed: got \(cachedVerses.count) verses for \(book.id) ch.\(validChapter)")
+        dprint("✅ Cache refreshed: got \(cachedVerses.count) verses for \(book.id) ch.\(validChapter)")
     }
 
     // MARK: 하단 장 이동 바
@@ -1270,7 +1270,7 @@ struct SpreadReader: View {
         }
     }
     private func setChapter(_ value: Int) {
-        print("🔧 SpreadReader.setChapter(\(value)): sharedChapter=\(sharedChapter != nil)")
+        dprint("🔧 SpreadReader.setChapter(\(value)): sharedChapter=\(sharedChapter != nil)")
         if let sharedChapter { sharedChapter.wrappedValue = value } else { localChapter = value }
     }
     private var verses: [Verse] {
@@ -1665,22 +1665,22 @@ struct SpreadReader: View {
     private func parseBookSelection(_ picked: String) {
         let components = picked.split(separator: "-", maxSplits: 1).map(String.init)
         if components.count == 2, let chapterNum = Int(components[1]) {
-            print("📖 parseBookSelection(SpreadReader): picked=\(picked), chapterNum=\(chapterNum), book=\(components[0])")
-            print("   → setting skipChapterRestore=true (prevent lastChapter restore)")
+            dprint("📖 parseBookSelection(SpreadReader): picked=\(picked), chapterNum=\(chapterNum), book=\(components[0])")
+            dprint("   → setting skipChapterRestore=true (prevent lastChapter restore)")
             skipChapterRestore = true
 
-            print("   → setting chapter=\(chapterNum) first")
+            dprint("   → setting chapter=\(chapterNum) first")
             // Set chapter FIRST (before bookID) so onChange(of: chapter) triggers with correct value
             setChapter(chapterNum)
             spreadIndex = 0
 
-            print("   → setting bookID=\(picked)")
+            dprint("   → setting bookID=\(picked)")
             // Change bookID last - this triggers onChange(of: bookID) which handles cache/restore
             bookID = components[0]
 
-            print("   ✓ Done. onChange handlers will handle state updates")
+            dprint("   ✓ Done. onChange handlers will handle state updates")
         } else {
-            print("   → setting bookID=\(picked)")
+            dprint("   → setting bookID=\(picked)")
             bookID = picked
         }
     }
@@ -1744,9 +1744,9 @@ struct SelectableVerseText: UIViewRepresentable {
                     // 링크 텍스트 색상 설정 (accent color)
                     linkAttrs[.foregroundColor] = UIColor(Color.accentColor)
                     attr.addAttributes(linkAttrs, range: link.range)
-                    print("🔗 [SelectableVerseText] markdown link added: '\(link.text)' → \(link.urlString)")
+                    dprint("🔗 [SelectableVerseText] markdown link added: '\(link.text)' → \(link.urlString)")
                 } else {
-                    print("⚠️ [SelectableVerseText] markdown link range invalid: location=\(link.range.location), length=\(link.range.length), attr.length=\(attr.length)")
+                    dprint("⚠️ [SelectableVerseText] markdown link range invalid: location=\(link.range.location), length=\(link.range.length), attr.length=\(attr.length)")
                 }
             }
         }
@@ -1756,13 +1756,13 @@ struct SelectableVerseText: UIViewRepresentable {
             let ns = processedText as NSString
             let markerFont = font.withSize(max(font.pointSize * 0.72, 9))
             let matches = regex.matches(in: processedText, range: NSRange(location: 0, length: ns.length))
-            print("📌 [SelectableVerseText] marker regex: found \(matches.count) matches in text")
+            dprint("📌 [SelectableVerseText] marker regex: found \(matches.count) matches in text")
             for m in matches {
                 // 범위 검증
                 if m.range.location >= 0 && m.range.location + m.range.length <= attr.length {
                     let n = ns.substring(with: m.range(at: 1))
                     let urlString = "catholicbible://note?b=\(bookID)&c=\(chapter)&n=\(n)"
-                    print("   📌 marker match: '\(n)' at range \(m.range) → url: \(urlString)")
+                    dprint("   📌 marker match: '\(n)' at range \(m.range) → url: \(urlString)")
                     var attrs: [NSAttributedString.Key: Any] = [
                         .foregroundColor: markerColor,
                         .font: markerFont,
@@ -1770,22 +1770,22 @@ struct SelectableVerseText: UIViewRepresentable {
                     ]
                     if let url = URL(string: urlString) {
                         attrs[.link] = url
-                        print("   ✓ link added for marker '\(n)'")
+                        dprint("   ✓ link added for marker '\(n)'")
                     } else {
-                        print("   ✗ failed to create URL for marker '\(n)'")
+                        dprint("   ✗ failed to create URL for marker '\(n)'")
                     }
                     attr.addAttributes(attrs, range: m.range)
                 } else {
-                    print("   ⚠️ marker range out of bounds: \(m.range) vs attr.length \(attr.length)")
+                    dprint("   ⚠️ marker range out of bounds: \(m.range) vs attr.length \(attr.length)")
                 }
             }
             tv.linkTextAttributes = [.foregroundColor: markerColor]
-            print("📌 [SelectableVerseText] linkTextAttributes set")
+            dprint("📌 [SelectableVerseText] linkTextAttributes set")
         } else {
             if markerColor == nil {
-                print("📌 [SelectableVerseText] no markerColor, skipping marker setup")
+                dprint("📌 [SelectableVerseText] no markerColor, skipping marker setup")
             } else {
-                print("📌 [SelectableVerseText] regex is nil, cannot process markers")
+                dprint("📌 [SelectableVerseText] regex is nil, cannot process markers")
             }
         }
 
@@ -1875,23 +1875,23 @@ struct SelectableVerseText: UIViewRepresentable {
         /// iOS 17+: 마커 링크 탭 → 앱 내 주석 팝업으로 보낸다.
         func textView(_ textView: UITextView, primaryActionFor textItem: UITextItem,
                       defaultAction: UIAction) -> UIAction? {
-            print("🔗 [SelectableVerseText.Coordinator] primaryActionFor called, item content: \(textItem.content)")
+            dprint("🔗 [SelectableVerseText.Coordinator] primaryActionFor called, item content: \(textItem.content)")
             if case .link(let url) = textItem.content {
-                print("🔗 [SelectableVerseText.Coordinator] link tapped: \(url)")
+                dprint("🔗 [SelectableVerseText.Coordinator] link tapped: \(url)")
                 return UIAction { [onOpenURL] _ in
-                    print("🔗 [SelectableVerseText.Coordinator] calling onOpenURL with: \(url)")
+                    dprint("🔗 [SelectableVerseText.Coordinator] calling onOpenURL with: \(url)")
                     onOpenURL?(url)
                 }
             }
-            print("🔗 [SelectableVerseText.Coordinator] not a link, returning defaultAction")
+            dprint("🔗 [SelectableVerseText.Coordinator] not a link, returning defaultAction")
             return defaultAction
         }
 
         /// iOS 15-16: shouldInteractWith를 사용한 링크 처리
         func textView(_ textView: UITextView, shouldInteractWith URL: URL, in characterRange: NSRange, interaction: UITextItemInteraction) -> Bool {
-            print("🔗 [SelectableVerseText.Coordinator] shouldInteractWith called: \(URL)")
+            dprint("🔗 [SelectableVerseText.Coordinator] shouldInteractWith called: \(URL)")
             if interaction == .invokeDefaultAction {
-                print("🔗 [SelectableVerseText.Coordinator] invoking default action for: \(URL)")
+                dprint("🔗 [SelectableVerseText.Coordinator] invoking default action for: \(URL)")
                 onOpenURL?(URL)
                 return false  // 기본 동작(Safari 열기) 방지
             }

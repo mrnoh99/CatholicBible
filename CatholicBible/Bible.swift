@@ -360,7 +360,13 @@ enum Bible {
         BibleBook(id: "rv",    name: "요한 묵시록", shortName: "묵시", abbrev: "묵시", category: .revelation, chapterCount: 22),
     ]
 
-    static let booksByID: [String: BibleBook] = Dictionary(uniqueKeysWithValues: books.map { ($0.id, $0) })
+    /// books의 id → BibleBook. 중복 id가 섞여 들어와도(편집 실수 등) 앱이 시작하자마자
+    /// 트랩하지 않도록 뒤엣것을 쓰되, 디버그 빌드에서는 assert로 바로 드러낸다.
+    static let booksByID: [String: BibleBook] = {
+        let pairs = books.map { ($0.id, $0) }
+        assert(Set(pairs.map(\.0)).count == pairs.count, "Bible.books에 중복된 책 id가 있습니다")
+        return Dictionary(pairs, uniquingKeysWith: { _, last in last })
+    }()
 
     static func book(_ id: String) -> BibleBook? { booksByID[id] }
 

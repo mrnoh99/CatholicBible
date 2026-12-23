@@ -103,7 +103,7 @@ struct AnnotatedReader: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .id(currentBook.id)
             .onAppear {
-                print("🔍 AnnotatedReader.onAppear: currentBook.id=\(currentBook.id), bookID=\(bookID), chapter=\(chapter)")
+                dprint("🔍 AnnotatedReader.onAppear: currentBook.id=\(currentBook.id), bookID=\(bookID), chapter=\(chapter)")
                 trackedBookID = currentBook.id
                 bookID = currentBook.id
                 previousBookID = currentBook.id
@@ -111,7 +111,7 @@ struct AnnotatedReader: View {
                 // If chapter is already set (e.g., from sharedChapter binding), use it immediately
                 // This handles view restoration when mode switches (본문·주석 ↔ 한페이지)
                 if chapter > 0 {
-                    print("🔄 Chapter already set to \(chapter) - updating caches directly")
+                    dprint("🔄 Chapter already set to \(chapter) - updating caches directly")
                     // 상위 ReaderView의 장 바인딩이 대기 이동을 이미 이 장으로 계산해 보여주고
                     // 있을 수 있다(책이 바뀌며 이 화면이 새로 생성된 경우). 그래도 setChapter는
                     // 항상 호출해 그 값을 "이 책 것"으로 실제 저장해야 한다 — 그래야 아래에서
@@ -126,15 +126,15 @@ struct AnnotatedReader: View {
                     updateNotesCache()
                     updateTitleMapCache()
                 } else {
-                    print("🔄 Chapter is 0, initializing from history...")
+                    dprint("🔄 Chapter is 0, initializing from history...")
                     initChapterIfNeeded()
-                    print("📚 Updating caches for book \(currentBook.id)...")
+                    dprint("📚 Updating caches for book \(currentBook.id)...")
                     updateVersesCache()
                     updateNotesCache()
                     updateTitleMapCache()
                 }
 
-                print("✅ Cache update complete. Chapter: \(chapter), CachedVerses: \(cachedVerses.count)")
+                dprint("✅ Cache update complete. Chapter: \(chapter), CachedVerses: \(cachedVerses.count)")
                 isInitialized = true
             }
             .onChange(of: bookID) { oldBookID, newBookID in
@@ -223,9 +223,9 @@ struct AnnotatedReader: View {
     }
 
     private func handleURLInternal(_ url: URL) -> OpenURLAction.Result {
-        print("📱 [AnnotatedReader] handleURLInternal: \(url.scheme ?? "?")://\(url.host ?? "?") - \(url.absoluteString)")
+        dprint("📱 [AnnotatedReader] handleURLInternal: \(url.scheme ?? "?")://\(url.host ?? "?") - \(url.absoluteString)")
         if url.scheme == "catholicbible", url.host == "xref" {
-            print("  ✓ xref handler")
+            dprint("  ✓ xref handler")
             let items = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems ?? []
             func q(_ k: String) -> String? { items.first { $0.name == k }?.value }
             if let b = q("b"), let cs = q("c"), let c = Int(cs),
@@ -234,28 +234,28 @@ struct AnnotatedReader: View {
                                         endChapter: q("ec").flatMap { Int($0) } ?? 0,
                                         endVerse: q("ev").flatMap { Int($0) } ?? 0)
                 onOpenXref(target)
-                print("  ✓ onOpenXref called")
+                dprint("  ✓ onOpenXref called")
             }
             return .handled
         }
         if url.scheme == "catholicbible", url.host == "note" {
-            print("  ✓ note handler")
+            dprint("  ✓ note handler")
             let items = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems ?? []
             func q(_ k: String) -> String? { items.first { $0.name == k }?.value }
             if let b = q("b"), let cs = q("c"), let c = Int(cs), let n = q("n") {
-                print("  ✓ parsed: book=\(b), ch=\(c), note=\(n)")
+                dprint("  ✓ parsed: book=\(b), ch=\(c), note=\(n)")
                 let note = knb.notes(edition: editionID, bookID: b, chapter: c)
                     .first(where: { $0.n == n })
                 DispatchQueue.main.async {
                     noteTarget = MarkerNoteTarget(n: n, text: note?.text ?? "주석없음", bookID: b, chapter: c)
-                    print("  ✓ noteTarget SET")
+                    dprint("  ✓ noteTarget SET")
                 }
             } else {
-                print("  ✗ failed to parse")
+                dprint("  ✗ failed to parse")
             }
             return .handled
         }
-        print("  → delegating to parentOpenURL")
+        dprint("  → delegating to parentOpenURL")
         parentOpenURL(url)
         return .systemAction
     }
@@ -349,22 +349,22 @@ struct AnnotatedReader: View {
     private var content: some View {
         // 책 미스매치 감지: 캐시된 책이 현재 책과 다르면 강제 업데이트
         if cachedVersesBookID != book.id || cachedNotesBookID != book.id {
-            print("⚠️ Content mismatch! cachedVersesBookID=\(cachedVersesBookID), book.id=\(book.id) - scheduling update")
+            dprint("⚠️ Content mismatch! cachedVersesBookID=\(cachedVersesBookID), book.id=\(book.id) - scheduling update")
             DispatchQueue.main.async {
-                print("   → Forcing cache update for book mismatch")
+                dprint("   → Forcing cache update for book mismatch")
                 self.updateVersesCache(forcing: true)
                 self.updateNotesCache(forcing: true)
                 self.updateTitleMapCache(forcing: true)
-                print("✅ Mismatch fixed. Verses: \(self.cachedVerses.count)")
+                dprint("✅ Mismatch fixed. Verses: \(self.cachedVerses.count)")
             }
         }
 
         let verses = cachedVerses
         let notes = cachedNotes
         let xrefs = chapter > 0 ? knb.crossrefs(edition: editionID, bookID: book.id, chapter: chapter) : []
-        print("📄 Rendering content for \(book.id) ch.\(chapter): \(verses.count) verses, \(notes.count) notes")
+        dprint("📄 Rendering content for \(book.id) ch.\(chapter): \(verses.count) verses, \(notes.count) notes")
         if book.id == "sir" && chapter == 1 {
-            print("   📍 Sirach 1 verse order: \(verses.prefix(10).map { $0.number }.joined(separator: ", "))")
+            dprint("   📍 Sirach 1 verse order: \(verses.prefix(10).map { $0.number }.joined(separator: ", "))")
         }
         return Group {
             if wide {
@@ -500,7 +500,7 @@ struct AnnotatedReader: View {
                                          onOpenNote: onOpenNote,
                                          markerColor: UIColor(Color.accentColor))
                                 .environment(\.openURL, OpenURLAction { url in
-                                    print("🔗 [VerseRowView] openURL called: \(url)")
+                                    dprint("🔗 [VerseRowView] openURL called: \(url)")
                                     return handleURLInternal(url)
                                 })
                         }
@@ -530,7 +530,7 @@ struct AnnotatedReader: View {
                         onOpenNote: onOpenNote,
                         markerColor: UIColor(Color.accentColor))
                 .environment(\.openURL, OpenURLAction { url in
-                    print("🔗 [VerseRowView] openURL called: \(url)")
+                    dprint("🔗 [VerseRowView] openURL called: \(url)")
                     return handleURLInternal(url)
                 })
         }
@@ -600,10 +600,10 @@ struct AnnotatedReader: View {
 
     private func updateVersesCache(forcing: Bool = false) {
         if !forcing && cachedVersesChapter == chapter && cachedVersesEditionID == editionID && cachedVersesBookID == book.id {
-            print("📖 updateVersesCache: cache hit (skipped)")
+            dprint("📖 updateVersesCache: cache hit (skipped)")
             return
         }
-        print("📖 updateVersesCache: fetching for \(book.id) ch.\(chapter) (forcing=\(forcing))")
+        dprint("📖 updateVersesCache: fetching for \(book.id) ch.\(chapter) (forcing=\(forcing))")
         cachedVersesChapter = chapter
         cachedVersesEditionID = editionID
         cachedVersesBookID = book.id
@@ -623,10 +623,10 @@ struct AnnotatedReader: View {
             } else {
                 cachedVerses = rawVerses
             }
-            print("   → Loaded \(cachedVerses.count) verses")
+            dprint("   → Loaded \(cachedVerses.count) verses")
         } else {
             cachedVerses = []
-            print("   → Chapter 0, no verses")
+            dprint("   → Chapter 0, no verses")
         }
     }
 
@@ -739,7 +739,7 @@ struct AnnotatedReader: View {
     }
 
     private func refreshCache() {
-        print("🔄 Refreshing cache for book=\(book.id), chapter=\(chapter), edition=\(editionID)")
+        dprint("🔄 Refreshing cache for book=\(book.id), chapter=\(chapter), edition=\(editionID)")
 
         // 1. Clear all caches
         cachedVersesChapter = -1
@@ -760,7 +760,7 @@ struct AnnotatedReader: View {
         // 2. Ensure chapter is valid (not 0)
         let validChapter = chapter > 0 ? chapter : 1
         if chapter <= 0 {
-            print("   ⚠️  Chapter was \(chapter), setting to 1")
+            dprint("   ⚠️  Chapter was \(chapter), setting to 1")
             setChapter(validChapter)
         }
 
@@ -769,7 +769,7 @@ struct AnnotatedReader: View {
         updateNotesCache(forcing: true)
         updateTitleMapCache(forcing: true)
 
-        print("✅ Cache refreshed: got \(cachedVerses.count) verses for \(book.id) ch.\(validChapter)")
+        dprint("✅ Cache refreshed: got \(cachedVerses.count) verses for \(book.id) ch.\(validChapter)")
     }
 }
 
