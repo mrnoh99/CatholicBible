@@ -18,8 +18,8 @@ struct CatholicBibleApp: App {
     var body: some Scene {
         WindowGroup {
             ZStack {
-                if store.isLoaded && knbNotes.isLoaded && liturgy.isLoaded {
-                    // 모든 데이터 로드 완료 → 실제 앱 표시
+                if store.isLoaded && liturgy.isLoaded {
+                    // 시작에 필요한 데이터 로드 완료 → 실제 앱 표시
                     ContentView()
                         .environment(store)
                         .environment(settings)
@@ -34,16 +34,18 @@ struct CatholicBibleApp: App {
                         }
                 } else {
                     // 로딩 중 → 로딩 화면 표시
-                    LoadingScreen(store: store, knbNotes: knbNotes, liturgy: liturgy)
+                    LoadingScreen(store: store)
                 }
             }
             .task {
-                // 모든 데이터 로드 (완료 후 ZStack이 자동으로 ContentView로 전환)
-                async let storeLoad = store.load()
-                async let notesLoad = knbNotes.load()
-                async let liturgyLoad = liturgy.load()
+                // 마지막에 보던 판본만 먼저 읽는다 (완료 후 ZStack이 자동으로 ContentView로 전환)
+                store.notesStore = knbNotes
+                var initial = [readingState.selectedEdition]
+                if readingState.readerLayout == .compare { initial.append(readingState.secondaryEdition) }
 
-                _ = await (storeLoad, notesLoad, liturgyLoad)
+                async let liturgyLoad: Void = liturgy.load()
+                await store.load(initial: initial)
+                await liturgyLoad
                 checkAutoBackup()
             }
         }

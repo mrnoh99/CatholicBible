@@ -183,6 +183,7 @@ struct IntroDetailView: View {
                     .environment(navigation)
                     .environment(knb)
             }
+            .task { await knb.ensureLoaded("knbnotes") }
         }
     }
 

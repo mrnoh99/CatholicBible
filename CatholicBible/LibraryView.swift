@@ -67,7 +67,7 @@ struct LibraryView: View {
             Section {
                 Picker("판본", selection: Binding(
                     get: { readingState.selectedEditionID },
-                    set: { readingState.selectedEditionID = $0 }
+                    set: { id in store.whenLoaded(id) { readingState.selectedEditionID = id } }
                 )) {
                     ForEach(Editions.all) { edition in
                         Text(edition.name).tag(edition.id)

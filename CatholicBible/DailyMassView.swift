@@ -123,6 +123,7 @@ struct DailyMassView: View {
                 MarkerNoteSheet(n: mn.n, text: mn.text, bookID: mn.bookID, chapter: mn.chapter).environment(settings)
             }
         }
+        .editionLoadingOverlay(store)
     }
 
     // MARK: - 머리말 (날짜·전례일·전례색·주기)
@@ -245,7 +246,9 @@ struct DailyMassView: View {
 
                 ForEach(readings) { reading in
                     ReadingCard(reading: reading, expanded: showAllText,
-                                editionID: editionID(for: reading), openReading: open,
+                                editionID: editionID(for: reading), openReading: { reading in
+                                    store.whenLoaded(editionID(for: reading)) { open(reading) }
+                                },
                                 onOpenNote: { ref, text in noteTarget = MassNoteTarget(ref: ref, text: text) },
                                 onLookUp: { dictRequest = DictionaryRequest() })
                         .environment(store)
@@ -297,7 +300,7 @@ private struct ReadingCard: View {
     private var edition: Edition { Editions.edition(editionID) ?? Editions.edition("knb") ?? Editions.all[0] }
 
     private var previewItemsCached: [(chapter: Int, verse: Verse)] {
-        let key = "\(reading.reference):\(editionID)"
+        let key = "\(reading.reference):\(editionID):\(store.isReady(edition))"
         if cacheKey == key && cachedItems != nil { return cachedItems! }
         let items = previewItems(reading)
         cacheKey = key
@@ -332,7 +335,9 @@ private struct ReadingCard: View {
             SelectableAttributedText(attributed: headerAttributed(reading))
 
             // 본문: 절마다 번호를 눌러 책갈피·노트·복사할 수 있게 리더와 같은 절 행으로.
-            if expanded, let book {
+            if expanded, store.isLoading(edition) {
+                ProgressView().padding(.top, 4)
+            } else if expanded, let book {
                 VStack(alignment: .leading, spacing: settings.lineSpacing * 0.7) {
                     ForEach(Array(items.enumerated()), id: \.offset) { idx, item in
                         if multiChapter && (idx == 0 || items[idx - 1].chapter != item.chapter) {

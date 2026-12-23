@@ -65,12 +65,12 @@ struct ReaderView: View {
 
     private var selectedEditionIDBinding: Binding<String> {
         Binding(get: { readingState.selectedEditionID },
-                set: { readingState.selectedEditionID = $0 })
+                set: { id in store.whenLoaded(id) { readingState.selectedEditionID = id } })
     }
 
     private var secondaryEditionIDBinding: Binding<String> {
         Binding(get: { readingState.secondaryEditionID },
-                set: { readingState.secondaryEditionID = $0 })
+                set: { id in store.whenLoaded(id) { readingState.secondaryEditionID = id } })
     }
 
     private var canDual: Bool { hSize == .regular }

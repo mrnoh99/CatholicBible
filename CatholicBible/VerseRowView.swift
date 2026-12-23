@@ -389,8 +389,17 @@ struct MissingTextView: View {
     let edition: Edition
     let book: BibleBook
     @Environment(ReaderSettings.self) private var settings
+    @Environment(BibleStore.self) private var store
 
     var body: some View {
+        if store.isLoading(edition) {
+            ProgressView("\(edition.name) 불러오는 중…")
+        } else {
+            missingNotice
+        }
+    }
+
+    private var missingNotice: some View {
         VStack(alignment: .leading, spacing: 14) {
             Label("본문 준비 중", systemImage: "tray")
                 .font(.headline)

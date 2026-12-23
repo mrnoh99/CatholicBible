@@ -231,6 +231,14 @@ struct ReaderPane: View {
             updateTitleMapCache()
             updateVersesCache()
         }
+        .onChange(of: store.isReady(edition)) { _, ready in
+            // 비교 보기로 바꾸면 둘째 판본은 이 열이 뜬 뒤에 읽히므로, 그때 빈 캐시를 다시 채운다.
+            guard ready else { return }
+            cachedEditionID = ""
+            cachedTitleEditionID = ""
+            updateTitleMapCache()
+            updateVersesCache()
+        }
         .onChange(of: chapter) { _, new in
             // 장이 0인 경우 자동 새로고침 (경고 상태 "ch:0 linked:0 local:0" 감지)
             if new == 0 {
@@ -587,6 +595,7 @@ struct ReaderPane: View {
                 sync.wrappedValue = v
             }
             .onChange(of: scrollTarget) { _, _ in performScroll(proxy, verses: verses) }
+            .onChange(of: verses) { _, new in performScroll(proxy, verses: new) }
             .onChange(of: chapter) { _, _ in topVerse = nil; performScroll(proxy, verses: verses) }
             .task(id: syncVerse?.wrappedValue) {
                 guard let sync = syncVerse, let v = sync.wrappedValue, v != topVerse else { return }

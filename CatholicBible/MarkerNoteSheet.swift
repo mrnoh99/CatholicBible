@@ -104,6 +104,7 @@ struct MarkerNoteSheet: View {
                 return handleURL(url)
             })
         }
+        .task { await knb.ensureLoaded("knbnotes") }
         .presentationDetents([.medium, .large])
         .presentationDragIndicator(.visible)   // 드래그로 위치·크기 변경
     }
