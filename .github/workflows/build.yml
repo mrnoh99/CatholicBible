@@ -38,19 +38,29 @@ jobs:
         id: sim
         run: |
           set +e
-          xcodebuild -project CatholicBible.xcodeproj -scheme CatholicBible -showdestinations > /tmp/destinations.txt 2>&1
-          echo "exit code: $?"
-          echo "----- raw -showdestinations output -----"
-          cat /tmp/destinations.txt
-          echo "------------------------------------------"
-          DEST=$(grep -o 'platform:iOS Simulator,[^}]*id:[A-F0-9-]*' /tmp/destinations.txt \
-            | head -n1 \
-            | sed -E 's/.*id:([A-F0-9-]*).*/\1/')
+          echo "----- xcrun simctl list devices available (iOS) -----"
+          xcrun simctl list devices available
+          echo "-------------------------------------------------------"
+          # -showdestinations only offers the generic "Any iOS Simulator Device"
+          # placeholder when it can't enumerate concrete devices, so ask simctl
+          # directly for a real, bootable iOS simulator's UDID instead.
+          DEST=$(xcrun simctl list devices available -j \
+            | python3 -c "
+import json, sys
+data = json.load(sys.stdin)['devices']
+for runtime, devices in data.items():
+    if 'iOS' not in runtime:
+        continue
+    for d in devices:
+        if d.get('isAvailable', True):
+            print(d['udid'])
+            sys.exit(0)
+")
           if [ -z "$DEST" ]; then
-            echo "No iOS Simulator destination found" >&2
+            echo "No available iOS Simulator device found" >&2
             exit 1
           fi
-          echo "Using simulator id=$DEST"
+          echo "Using simulator udid=$DEST"
           echo "id=$DEST" >> "$GITHUB_OUTPUT"
 
       - name: Run CatholicBibleTests
