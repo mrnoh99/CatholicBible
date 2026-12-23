@@ -275,6 +275,7 @@ struct ContentView: View {
             }
         }
         .environment(navigation)
+        .editionLoadingOverlay(store)
         .sheet(isPresented: $showSearch) {
             injectShared(SearchView().environment(navigation))
         }
@@ -355,7 +356,9 @@ struct ShelfView: View {
 
                         LazyVGrid(columns: columns, spacing: 20) {
                             ForEach(Editions.all) { edition in
-                                EditionCard(edition: edition) { open(edition) }
+                                EditionCard(edition: edition) {
+                                    store.whenLoaded(edition.id) { open(edition) }
+                                }
                             }
                         }
                         .padding(.horizontal, 32)

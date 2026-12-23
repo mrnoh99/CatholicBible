@@ -136,7 +136,7 @@ python3 scripts/validate_bible_text.py                 # 구조·완결성 검�
   (자매 저장소 GospelForIpad와 같은 파일시스템 동기화 프로젝트 형식)
 - `CatholicBible/` — SwiftUI 소스
   - `Edition.swift` 8가지 책(판본) 정의 · `Bible.swift` 73권 목차
-  - `BibleStore.swift` 판본별 본문 로드/검색
+  - `BibleStore.swift` 판본별 본문 지연 로드(처음 쓰일 때)/검색
   - `ContentView.swift` 서재(판본 카드) + 2단 구성
   - `LibraryView.swift` 판본 선택 + 목차 사이드바
   - `ReaderView.swift` 리더(페이지·슬라이더·Aa 설정·책갈피)

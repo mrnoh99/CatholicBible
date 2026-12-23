@@ -105,7 +105,13 @@ enum Editions {
                 scope: .psalter, language: "ko"),
     ]
 
-    static let byID: [String: Edition] = Dictionary(uniqueKeysWithValues: all.map { ($0.id, $0) })
+    /// all의 id → Edition. 중복 id가 섞여 들어와도(편집 실수 등) 앱이 시작하자마자
+    /// 트랩하지 않도록 뒤엣것을 쓰되, 디버그 빌드에서는 assert로 바로 드러낸다.
+    static let byID: [String: Edition] = {
+        let pairs = all.map { ($0.id, $0) }
+        assert(Set(pairs.map(\.0)).count == pairs.count, "Editions.all에 중복된 판본 id가 있습니다")
+        return Dictionary(pairs, uniquingKeysWith: { _, last in last })
+    }()
 
     static func edition(_ id: String) -> Edition? { byID[id] }
 

@@ -119,7 +119,7 @@ struct SearchView: View {
     @State private var totalSearchCount = 0 {
         didSet {
             if oldValue != totalSearchCount {
-                print("[DEBUG] totalSearchCount: \(oldValue) → \(totalSearchCount)")
+                dprint("[DEBUG] totalSearchCount: \(oldValue) → \(totalSearchCount)")
             }
         }
     }
@@ -179,7 +179,7 @@ struct SearchView: View {
                 lastSearchScope = newScope.rawValue
                 // 주석 스코프 선택 시 자동으로 주석 판본 선택
                 if newScope == .commentary && selectedAnnotationEditionIDs.isEmpty {
-                    for edition in store.loadedEditions {
+                    for edition in store.availableEditions {
                         if hasAnnotationSupport(edition) {
                             selectedAnnotationEditionIDs.insert(edition.id)
                         }
@@ -191,7 +191,7 @@ struct SearchView: View {
                 scope = newValue ? .commentary : .current
                 // 주석 스코프 선택 시 첫 주석 판본만 자동으로 선택
                 if newValue && selectedAnnotationEditionIDs.isEmpty {
-                    if let firstEdition = store.loadedEditions.first(where: { hasAnnotationSupport($0) }) {
+                    if let firstEdition = store.availableEditions.first(where: { hasAnnotationSupport($0) }) {
                         selectedAnnotationEditionIDs.insert(firstEdition.id)
                     }
                 }
@@ -790,7 +790,7 @@ struct SearchView: View {
                 Spacer()
                 HStack(spacing: 8) {
                     Button("전체선택") {
-                        selectedEditionIDs = Set(store.loadedEditions.map { $0.id })
+                        selectedEditionIDs = Set(store.availableEditions.map { $0.id })
                     }
                     .font(.system(size: 14, weight: .semibold))
                     .foregroundStyle(.blue)
@@ -806,13 +806,13 @@ struct SearchView: View {
             .padding(.top, 12)
 
             VStack(alignment: .leading, spacing: 8) {
-                ForEach(Array(store.loadedEditions.enumerated()), id: \.element.id) { index, edition in
+                ForEach(Array(store.availableEditions.enumerated()), id: \.element.id) { index, edition in
                     if index % 2 == 0 {
                         HStack(spacing: 12) {
                             editionItem(edition: edition, mode: mode)
 
-                            if index + 1 < store.loadedEditions.count {
-                                editionItem(edition: store.loadedEditions[index + 1], mode: mode)
+                            if index + 1 < store.availableEditions.count {
+                                editionItem(edition: store.availableEditions[index + 1], mode: mode)
                             }
                             Spacer()
                         }
@@ -1122,12 +1122,15 @@ struct SearchView: View {
         searchTask?.cancel()
 
         let currentEdition = readingState.selectedEdition
-        let editionsToSearch = scope == .all ? store.loadedEditions : [currentEdition]
+        let editionsToSearch = scope == .all ? store.availableEditions : [currentEdition]
 
         searchTask = Task {
             try? await Task.sleep(for: .milliseconds(300))
             guard !Task.isCancelled else { return }
             isSearching = true
+
+            await store.ensureLoaded(editionsToSearch)
+            guard !Task.isCancelled else { return }
 
             var hits: [SearchHit] = []
 
@@ -1701,18 +1704,18 @@ struct SearchView: View {
             if scope == .commentary {
                 // 주석 판본이 선택되지 않았으면 자동 선택
                 if selectedAnnotationEditionIDs.isEmpty {
-                    for edition in store.loadedEditions {
+                    for edition in store.availableEditions {
                         if hasAnnotationSupport(edition) {
                             selectedAnnotationEditionIDs.insert(edition.id)
                         }
                     }
                 }
 
-                let editionsToSearch = store.loadedEditions.filter { edition in
+                let editionsToSearch = store.availableEditions.filter { edition in
                     selectedAnnotationEditionIDs.contains(edition.id)
                 }
-                print("[SearchView] 선택된 판본: \(selectedAnnotationEditionIDs)")
-                print("[SearchView] 검색 대상: \(editionsToSearch.map { $0.id })")
+                dprint("[SearchView] 선택된 판본: \(selectedAnnotationEditionIDs)")
+                dprint("[SearchView] 검색 대상: \(editionsToSearch.map { $0.id })")
 
                 currentOffset = 0
                 currentSearchQuery = text
@@ -1735,39 +1738,39 @@ struct SearchView: View {
                     }
 
                     guard !Task.isCancelled else { return }
-                    print("[SearchView] 주석 검색 결과 설정: \(count)개")
+                    dprint("[SearchView] 주석 검색 결과 설정: \(count)개")
                     totalSearchCount = count
 
                     // 초기 결과 로드
-                    print("[SearchView] 결과 로드 시작...")
+                    dprint("[SearchView] 결과 로드 시작...")
                     let hits: [SearchHit]
                     if editionsToSearch.count > 1 {
-                        print("[SearchView] 여러 판본 검색...")
+                        dprint("[SearchView] 여러 판본 검색...")
                         hits = await store.searchAllAnnotationsWithOffset(text, editions: editionsToSearch, offset: 0, limit: searchPageSize)
                     } else if let edition = editionsToSearch.first {
-                        print("[SearchView] 단일 판본 검색: \(edition.id)")
+                        dprint("[SearchView] 단일 판본 검색: \(edition.id)")
                         hits = await store.searchAnnotationsWithOffset(text, edition: edition, offset: 0, limit: searchPageSize)
-                        print("[SearchView] 단일 판본 검색 완료")
+                        dprint("[SearchView] 단일 판본 검색 완료")
                     } else {
-                        print("[SearchView] 판본 없음")
+                        dprint("[SearchView] 판본 없음")
                         hits = []
                     }
-                    print("[SearchView] 결과 로드 완료")
+                    dprint("[SearchView] 결과 로드 완료")
 
                     guard !Task.isCancelled else { return }
-                    print("[SearchView] hits 개수: \(hits.count)")
+                    dprint("[SearchView] hits 개수: \(hits.count)")
                     var filteredHits = hits
                     if isExactMatch {
                         filteredHits = hits.filter { findExactMatches($0.text, term: text) }
                     }
-                    print("[SearchView] filteredHits 개수: \(filteredHits.count)")
+                    dprint("[SearchView] filteredHits 개수: \(filteredHits.count)")
                     previousResults = filteredHits
                     results = filteredHits
                     currentOffset = filteredHits.count
                     addToTextSearchHistory(text)
                     hasSearched = true
                     isSearching = false
-                    print("[SearchView] 최종 표시 결과: \(results.count)개")
+                    dprint("[SearchView] 최종 표시 결과: \(results.count)개")
                 }
                 return
             }
@@ -1777,14 +1780,14 @@ struct SearchView: View {
             if scope == .current {
                 // 현재 판본으로 검색, 없으면 로드된 모든 판본 사용
                 let currentEdition = readingState.selectedEdition
-                let currentSearchEditions = store.loadedEditions.filter { $0.id == currentEdition.id }
-                editionsToSearch = currentSearchEditions.isEmpty ? store.loadedEditions : currentSearchEditions
+                let currentSearchEditions = store.availableEditions.filter { $0.id == currentEdition.id }
+                editionsToSearch = currentSearchEditions.isEmpty ? store.availableEditions : currentSearchEditions
             } else if selectedEditionIDs.isEmpty {
                 // 선택된 판본이 없으면 로드된 모든 판본 사용
-                editionsToSearch = store.loadedEditions
+                editionsToSearch = store.availableEditions
             } else {
                 // 선택된 판본들 사용
-                editionsToSearch = store.loadedEditions.filter { selectedEditionIDs.contains($0.id) }
+                editionsToSearch = store.availableEditions.filter { selectedEditionIDs.contains($0.id) }
             }
 
             // 새 검색 시작: offset 초기화
@@ -1853,26 +1856,29 @@ struct SearchView: View {
                     // 선택된 판본들로만 검색
                     let editionsToSearch: [Edition]
                     if scope == .commentary {
-                        editionsToSearch = store.loadedEditions.filter { edition in
+                        editionsToSearch = store.availableEditions.filter { edition in
                             selectedEditionIDs.contains(edition.id) && selectedAnnotationEditionIDs.contains(edition.id)
                         }
                     } else if scope == .current {
                         // 현재 판본으로 검색, 없으면 로드된 모든 판본 사용
                         let currentEdition = readingState.selectedEdition
-                        let currentSearchEditions = store.loadedEditions.filter { $0.id == currentEdition.id }
-                        editionsToSearch = currentSearchEditions.isEmpty ? store.loadedEditions : currentSearchEditions
+                        let currentSearchEditions = store.availableEditions.filter { $0.id == currentEdition.id }
+                        editionsToSearch = currentSearchEditions.isEmpty ? store.availableEditions : currentSearchEditions
                     } else if selectedEditionIDs.isEmpty {
                         // 선택된 판본이 없으면 로드된 모든 판본 사용
-                        editionsToSearch = store.loadedEditions
+                        editionsToSearch = store.availableEditions
                     } else {
                         // 선택된 판본들 사용
-                        editionsToSearch = store.loadedEditions.filter { selectedEditionIDs.contains($0.id) }
+                        editionsToSearch = store.availableEditions.filter { selectedEditionIDs.contains($0.id) }
                     }
 
                     searchTask = Task {
                         try? await Task.sleep(for: .milliseconds(300))
                         guard !Task.isCancelled else { return }
                         isSearching = true
+
+                        await store.ensureLoaded(editionsToSearch)
+                        guard !Task.isCancelled else { return }
 
                         var hits: [SearchHit] = []
 
@@ -1907,18 +1913,18 @@ struct SearchView: View {
                 // If query is empty but selectedBookID is set, search with current selection
                 let editionsToSearch: [Edition]
                 if scope == .commentary {
-                    editionsToSearch = store.loadedEditions.filter { edition in
+                    editionsToSearch = store.availableEditions.filter { edition in
                         selectedEditionIDs.contains(edition.id) && selectedAnnotationEditionIDs.contains(edition.id)
                     }
                 } else if scope == .current {
                     // 현재 판본으로 검색, 없으면 로드된 모든 판본 사용
                     let currentEdition = readingState.selectedEdition
-                    let currentSearchEditions = store.loadedEditions.filter { $0.id == currentEdition.id }
-                    editionsToSearch = currentSearchEditions.isEmpty ? store.loadedEditions : currentSearchEditions
+                    let currentSearchEditions = store.availableEditions.filter { $0.id == currentEdition.id }
+                    editionsToSearch = currentSearchEditions.isEmpty ? store.availableEditions : currentSearchEditions
                 } else if selectedEditionIDs.isEmpty {
-                    editionsToSearch = store.loadedEditions
+                    editionsToSearch = store.availableEditions
                 } else {
-                    editionsToSearch = store.loadedEditions.filter { selectedEditionIDs.contains($0.id) }
+                    editionsToSearch = store.availableEditions.filter { selectedEditionIDs.contains($0.id) }
                 }
                 let chapter = selectedChapter
                 let verse = selectedVerse
@@ -1928,6 +1934,9 @@ struct SearchView: View {
                     try? await Task.sleep(for: .milliseconds(300))
                     guard !Task.isCancelled else { return }
                     isSearching = true
+
+                    await store.ensureLoaded(editionsToSearch)
+                    guard !Task.isCancelled else { return }
 
                     var hits: [SearchHit] = []
                     guard let book = Bible.book(bookID) else { return }
@@ -2014,19 +2023,19 @@ struct SearchView: View {
         hasSearched = false
         scope = .current  // 기본 범위로 리셋
 
-        print("[DEBUG] performSearchAction: input='\(input)', currentScope=\(scope)")
+        dprint("[DEBUG] performSearchAction: input='\(input)', currentScope=\(scope)")
 
         // Auto-detect format and execute search directly
         if let references = parseReferences(input) {
-            print("[DEBUG] parseReferences succeeded: \(references)")
+            dprint("[DEBUG] parseReferences succeeded: \(references)")
             // It's a reference format - execute reference search
             mode = .reference
             performReferenceSearch(references, scope: scope)
         } else {
-            print("[DEBUG] parseReferences failed, treating as text search")
+            dprint("[DEBUG] parseReferences failed, treating as text search")
             mode = .text
             if isCommentarySearchEnabled {
-                print("[DEBUG] 주석 검색 실행")
+                dprint("[DEBUG] 주석 검색 실행")
                 performTextSearch(input, scope: .commentary)
                 scope = .commentary
             } else {
@@ -2211,10 +2220,10 @@ struct SearchView: View {
         let editionsToSearch: [Edition]
         if scope == .commentary {
             // 주석 검색: 선택된 주석 판본만 검색
-            editionsToSearch = store.loadedEditions.filter { selectedAnnotationEditionIDs.contains($0.id) }
+            editionsToSearch = store.availableEditions.filter { selectedAnnotationEditionIDs.contains($0.id) }
         } else {
             // scope == .all 또는 .current: 선택된 판본들 사용
-            editionsToSearch = store.loadedEditions.filter { selectedEditionIDs.contains($0.id) }
+            editionsToSearch = store.availableEditions.filter { selectedEditionIDs.contains($0.id) }
         }
 
         searchTask = Task {
@@ -2333,10 +2342,13 @@ struct SearchView: View {
         isSearching = true
         results = []
 
-        let editionsToSearch: [Edition] = store.loadedEditions.filter { selectedEditionIDs.contains($0.id) }
+        let editionsToSearch: [Edition] = store.availableEditions.filter { selectedEditionIDs.contains($0.id) }
 
         searchTask = Task {
             try? await Task.sleep(for: .milliseconds(300))
+            guard !Task.isCancelled else { return }
+
+            await store.ensureLoaded(editionsToSearch)
             guard !Task.isCancelled else { return }
 
             var hits: [SearchHit] = []
@@ -2506,7 +2518,7 @@ struct SearchView: View {
     }
 
     private var searchConditionInfoSection: some View {
-        let editionNames = store.loadedEditions
+        let editionNames = store.availableEditions
             .filter { selectedEditionIDs.contains($0.id) }
             .map { $0.shortName }
             .joined(separator: ", ")

@@ -111,7 +111,7 @@ final class BackupManager {
                 }
                 self.customBackupDir = url
             } catch {
-                print("❌ 저장된 백업 폴더 복원 실패: \(error)")
+                dprint("❌ 저장된 백업 폴더 복원 실패: \(error)")
             }
         }
     }
@@ -125,9 +125,9 @@ final class BackupManager {
             let bookmark = try url.bookmarkData(options: .minimalBookmark)
             self.customBackupDirBookmark = bookmark
             self.customBackupDir = url
-            print("✅ 백업 폴더 설정 완료: \(url.lastPathComponent)")
+            dprint("✅ 백업 폴더 설정 완료: \(url.lastPathComponent)")
         } catch {
-            print("❌ 백업 폴더 설정 실패: \(error)")
+            dprint("❌ 백업 폴더 설정 실패: \(error)")
         }
     }
 
@@ -148,7 +148,7 @@ final class BackupManager {
     func clearCustomBackupDirectory() {
         self.customBackupDirBookmark = nil
         self.customBackupDir = nil
-        print("✅ 커스텀 백업 폴더 설정 해제")
+        dprint("✅ 커스텀 백업 폴더 설정 해제")
     }
 
     func hasCustomBackupDirectory() -> Bool {
@@ -336,7 +336,7 @@ final class BackupManager {
             let metadataFile = url.appendingPathComponent("metadata.json")
             guard let metadataData = try? Data(contentsOf: metadataFile),
                   let metadata = try? JSONSerialization.jsonObject(with: metadataData) as? [String: Any] else {
-                print("[BackupManager] Warning: Corrupted backup metadata at \(url.lastPathComponent)")
+                dprint("[BackupManager] Warning: Corrupted backup metadata at \(url.lastPathComponent)")
                 return nil
             }
 

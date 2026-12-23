@@ -875,6 +875,8 @@ struct RefPreviewSheet: View {
                                          },
                                          onLookUp: { dictRequest = DictionaryRequest() })
                         }
+                    } else if store.isLoading(edition) {
+                        ProgressView()
                     } else {
                         Text("이 판본에는 해당 본문이 없습니다.")
                             .font(.footnote)

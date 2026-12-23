@@ -28,7 +28,9 @@ struct ScriptureCitation: Codable, Hashable, Sendable {
         self.bookID = bookID
         self.chapter = chapter
         self.verseStart = verseStart
-        self.verseEnd = max(verseEnd, verseStart)
+        // 장을 넘는 독서("12,31-13,13")의 끝 절은 다른 장의 번호라 시작 절보다 작을 수 있다.
+        let crossesChapter = (endChapter ?? chapter) > chapter
+        self.verseEnd = crossesChapter ? verseEnd : max(verseEnd, verseStart)
         self.endChapter = endChapter
     }
 
@@ -252,7 +254,6 @@ nonisolated private struct DailyReadingsFile: Decodable {
 @Observable
 final class LiturgyStore {
     private(set) var isLoaded = false
-    var loadingMessage: String = ""
     /// "yyyy-MM-dd" → 하루치 독서
     private(set) var days: [String: DailyReadings] = [:]
     /// 전례일 정체성+주기 → 독서. 파일이 없는 해(예: 2027·2028)를 다른 해 같은

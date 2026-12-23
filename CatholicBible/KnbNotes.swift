@@ -1236,9 +1236,6 @@ nonisolated private struct KnbNotesFile: Decodable {
 
 @Observable
 final class KnbNotesStore {
-    private(set) var isLoaded = false
-    var loadingMessage: String = ""
-
     /// 판본 id → 데이터. 주석성경(knbnotes)·NABRE(nabre) 등 '주석 판본'별로 보관.
     private var introsByEd: [String: [Introduction]] = [:]
     private var annoByEd: [String: [String: [Int: [ChapterNote]]]] = [:]
@@ -1246,10 +1243,9 @@ final class KnbNotesStore {
     private var titlesByEd: [String: [String: [Int: [TitleItem]]]] = [:]
 
     /// 판본 id → 번들 리소스 파일명 (확장자 없이).
-    private static let resourceMap: [(edition: String, file: String)] = [
-        ("knbnotes", "KnbNotes"),
-        ("nabre", "NabreNotes"),
-    ]
+    private static let resourceMap = ["knbnotes": "KnbNotes", "nabre": "NabreNotes"]
+
+    @ObservationIgnored private var loadTasks: [String: Task<Void, Never>] = [:]
 
     // 하위호환: 인자 없는 접근자는 주석성경(knbnotes) 기준.
     var intros: [Introduction] { introsByEd["knbnotes"] ?? [] }
@@ -1262,47 +1258,40 @@ final class KnbNotesStore {
 
     func hasIntros(edition: String) -> Bool { !(introsByEd[edition]?.isEmpty ?? true) }
 
-    func load() async {
-        guard !isLoaded else { return }
-        let resourceMap = Self.resourceMap
-        let parsed = await Task.detached(priority: .userInitiated) {
-            () -> (intros: [String: [Introduction]],
-                   anno: [String: [String: [Int: [ChapterNote]]]],
-                   xref: [String: [String: [Int: [ChapterNote]]]],
-                   titles: [String: [String: [Int: [TitleItem]]]]) in
-            // 책 id → 장(문자열) → 목록  을  장(Int) 키로 변환
-            func byIntCh<T>(_ src: [String: [String: [T]]]?) -> [String: [Int: [T]]] {
-                var out: [String: [Int: [T]]] = [:]
-                for (bookID, chapters) in src ?? [:] {
-                    var map: [Int: [T]] = [:]
-                    for (chKey, items) in chapters where Int(chKey) != nil {
-                        map[Int(chKey)!] = items
+    func ensureLoaded(_ edition: String) async { await loadTask(for: edition)?.value }
+
+    /// 이 판본의 주석을 (한 번만) 읽는다. 주석 판본이 아니면 nil.
+    func loadTask(for edition: String) -> Task<Void, Never>? {
+        if let task = loadTasks[edition] { return task }
+        guard let file = Self.resourceMap[edition] else { return nil }
+        let task = Task {
+            let parsed = await Task.detached(priority: .userInitiated) {
+                () -> (intros: [Introduction],
+                       anno: [String: [Int: [ChapterNote]]],
+                       xref: [String: [Int: [ChapterNote]]],
+                       titles: [String: [Int: [TitleItem]]])? in
+                // 책 id → 장(문자열) → 목록  을  장(Int) 키로 변환
+                func byIntCh<T>(_ src: [String: [String: [T]]]?) -> [String: [Int: [T]]] {
+                    (src ?? [:]).mapValues { chapters in
+                        var map: [Int: [T]] = [:]
+                        for (key, items) in chapters { if let ch = Int(key) { map[ch] = items } }
+                        return map
                     }
-                    out[bookID] = map
                 }
-                return out
-            }
-            var introsByEd: [String: [Introduction]] = [:]
-            var annoByEd: [String: [String: [Int: [ChapterNote]]]] = [:]
-            var xrefByEd: [String: [String: [Int: [ChapterNote]]]] = [:]
-            var titlesByEd: [String: [String: [Int: [TitleItem]]]] = [:]
-            for (edition, file) in resourceMap {
                 guard let url = Bundle.main.url(forResource: file, withExtension: "json"),
                       let data = try? Data(contentsOf: url, options: .mappedIfSafe),
                       let f = try? JSONDecoder().decode(KnbNotesFile.self, from: data)
-                else { continue }
-                introsByEd[edition] = f.intros ?? []
-                annoByEd[edition] = byIntCh(f.annotations)
-                xrefByEd[edition] = byIntCh(f.crossrefs)
-                titlesByEd[edition] = byIntCh(f.titles)
-            }
-            return (introsByEd, annoByEd, xrefByEd, titlesByEd)
-        }.value
-        introsByEd = parsed.intros
-        annoByEd = parsed.anno
-        xrefByEd = parsed.xref
-        titlesByEd = parsed.titles
-        isLoaded = true
+                else { return nil }
+                return (f.intros ?? [], byIntCh(f.annotations), byIntCh(f.crossrefs), byIntCh(f.titles))
+            }.value
+            guard let parsed else { return }
+            introsByEd[edition] = parsed.intros
+            annoByEd[edition] = parsed.anno
+            xrefByEd[edition] = parsed.xref
+            titlesByEd[edition] = parsed.titles
+        }
+        loadTasks[edition] = task
+        return task
     }
 
     // MARK: 조회 (edition 기본값 = 주석성경)

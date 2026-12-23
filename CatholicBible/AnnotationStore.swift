@@ -46,7 +46,8 @@ final class AnnotationStore {
     /// 같은 절에 대한 노트가 여럿이면 하나로 합친다(내용·첨부를 잃지 않게).
     /// 가장 최근에 고친 노트를 바탕으로, 다른 노트의 글과 첨부를 덧붙인다.
     /// 백업 복원 등으로 생긴 중복이 앱 시작 크래시를 일으키던 문제 대비.
-    private static func mergingDuplicates(_ notes: [Note]) -> (notes: [Note], changed: Bool) {
+    /// internal(기본 접근 수준)인 이유: 순수 함수라 유닛 테스트로 직접 검증한다.
+    static func mergingDuplicates(_ notes: [Note]) -> (notes: [Note], changed: Bool) {
         var order: [VerseRef] = []
         var groups: [VerseRef: [Note]] = [:]
         for note in notes {
