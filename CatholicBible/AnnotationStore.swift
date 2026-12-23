@@ -23,11 +23,14 @@ final class AnnotationStore {
     private var notesByVerse: [VerseRef: Note] = [:]
     private var sortedNotesByRecency: [Note]?
 
+    private let docs: URL
     private let notesURL: URL
     let mediaDir: URL
+    /// 저장된 노트를 읽지 못해 원본을 따로 보관했을 때 그 파일 이름
+    private(set) var unreadableNotesFile: String?
 
-    init() {
-        let docs = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
+    init(directory: URL = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]) {
+        docs = directory
         notesURL = docs.appendingPathComponent("notes.json")
         mediaDir = docs.appendingPathComponent("NoteMedia", isDirectory: true)
         try? FileManager.default.createDirectory(at: mediaDir, withIntermediateDirectories: true)
@@ -173,18 +176,51 @@ final class AnnotationStore {
     }
 
     private func loadNotes() {
-        guard let data = try? Data(contentsOf: notesURL),
-              let saved = try? JSONDecoder().decode([Note].self, from: data) else { return }
-        let deduped = Self.mergingDuplicates(saved)
+        var saved: [Note] = []
+        if FileManager.default.fileExists(atPath: notesURL.path) {
+            if let notes = Self.readNotes(notesURL) {
+                saved = notes
+            } else {
+                // 그대로 두면 다음 저장이 덮어써 노트를 모두 잃는다. 원본을 옮겨 두고,
+                // 다음 실행부터 다시 읽어 본다.
+                let name = "\(Self.unreadablePrefix)\(Int(Date().timeIntervalSince1970)).json"
+                try? FileManager.default.moveItem(at: notesURL, to: docs.appendingPathComponent(name))
+                unreadableNotesFile = name
+            }
+        }
+        let recovered = recoverUnreadableNotes()
+        let deduped = Self.mergingDuplicates(saved + recovered.notes)
         notes = deduped.notes
         rebuildCache()
-        if deduped.changed { persistNotes() }
+        if deduped.changed || !recovered.files.isEmpty {
+            // 합친 결과가 저장된 뒤에만 보관본을 지운다.
+            if persistNotes() { recovered.files.forEach { try? FileManager.default.removeItem(at: $0) } }
+        }
     }
 
-    private func persistNotes() {
-        if let data = try? JSONEncoder().encode(notes) {
-            try? data.write(to: notesURL, options: .atomic)
+    private static let unreadablePrefix = "notes-unreadable-"
+
+    private static func readNotes(_ url: URL) -> [Note]? {
+        guard let data = try? Data(contentsOf: url) else { return nil }
+        return try? JSONDecoder().decode([Note].self, from: data)
+    }
+
+    /// 예전에 읽지 못해 보관한 노트 파일 중 이제 읽히는 것
+    private func recoverUnreadableNotes() -> (notes: [Note], files: [URL]) {
+        let files = (try? FileManager.default.contentsOfDirectory(at: docs, includingPropertiesForKeys: nil)) ?? []
+        var result: (notes: [Note], files: [URL]) = ([], [])
+        for file in files where file.lastPathComponent.hasPrefix(Self.unreadablePrefix) {
+            guard let notes = Self.readNotes(file) else { continue }
+            result.notes += notes
+            result.files.append(file)
         }
+        return result
+    }
+
+    @discardableResult
+    private func persistNotes() -> Bool {
+        guard let data = try? JSONEncoder().encode(notes) else { return false }
+        return (try? data.write(to: notesURL, options: .atomic)) != nil
     }
 
     // MARK: - 미디어 파일

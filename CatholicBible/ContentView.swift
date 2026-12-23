@@ -383,16 +383,16 @@ struct ShelfView: View {
             HStack(spacing: 14) {
                 Image(systemName: "sun.max.fill")
                     .font(.system(size: 24, weight: .semibold))
-                    .foregroundStyle(LiturgicalCalendar.liturgicalColor().color)
+                    .foregroundStyle(liturgy.color(LDate.today()).color)
                     .frame(width: 44, height: 44)
-                    .background(LiturgicalCalendar.liturgicalColor().color.opacity(0.12))
+                    .background(liturgy.color(LDate.today()).color.opacity(0.12))
                     .clipShape(RoundedRectangle(cornerRadius: 12))
 
                 VStack(alignment: .leading, spacing: 4) {
                     Text("매일미사")
                         .font(.system(size: 17, weight: .semibold, design: .default))
                         .foregroundStyle(settings.theme.text)
-                    Text(LiturgicalCalendar.commemorationName() ?? LiturgicalCalendar.liturgicalDayName())
+                    Text(liturgy.title(LDate.today()))
                         .font(.system(size: 14, weight: .regular, design: .default))
                         .foregroundStyle(settings.theme.secondary)
                         .lineLimit(1)

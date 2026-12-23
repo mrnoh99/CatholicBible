@@ -77,16 +77,36 @@ enum ScriptureReference {
         return map.sorted { $0.key.count > $1.key.count }.map { ($0.key, $0.value) }
     }()
 
-    /// 참조 문자열의 첫 성구를 파싱한다(리더로 열 위치). 실패하면 nil.
-    static func parse(_ reference: String) -> ScriptureCitation? {
-        var s = reference.trimmingCharacters(in: .whitespaces)
-        // 앞의 책 토큰 매칭
+    /// 책과 "장,절" 부분을 나눈다. 매일미사 자료에 섞인 예외 표기는 "장,절" 꼴로 맞춘다.
+    private static func splitBook(_ reference: String) -> (bookID: String, rest: String)? {
+        let s = reference.trimmingCharacters(in: .whitespaces)
         guard let match = aliasToID.first(where: { s.hasPrefix($0.alias) }) else { return nil }
-        s = String(s.dropFirst(match.alias.count)).trimmingCharacters(in: .whitespaces)
+        var rest = String(s.dropFirst(match.alias.count))
         // 시편 히브리어 병기 "15(14)" 등 괄호 번호 제거
         if let paren = parentRegex {
-            s = paren.stringByReplacingMatches(in: s, range: NSRange(location: 0, length: (s as NSString).length), withTemplate: "")
+            rest = paren.stringByReplacingMatches(in: rest, range: NSRange(location: 0, length: (rest as NSString).length), withTemplate: "")
         }
+        rest = rest.trimmingCharacters(in: .whitespaces)
+
+        if !rest.isEmpty, !rest.contains(",") {
+            if Bible.book(match.id)?.chapterCount == 1 {
+                rest = "1," + rest   // 장이 하나뿐인 책은 절만 적는다: "필레 7-20"
+            } else {
+                // 쉼표를 마침표로 적은 것: "창세 49.1-2.8-10"
+                rest = rest.replacingOccurrences(of: #"^(\d+)\.(?=\d)"#, with: "$1,", options: .regularExpression)
+            }
+        }
+        // 장을 넘는 끝을 마침표로 적은 것: "마르 8,34―9.1"
+        if let m = rest.firstMatch(of: #/(\d+)[-–―─](\d+)\.(\d+)$/#),
+           let start = Int(m.1), let end = Int(m.2), end < start {
+            rest.replaceSubrange(m.range, with: "\(m.1)-\(m.2),\(m.3)")
+        }
+        return (match.id, rest)
+    }
+
+    /// 참조 문자열의 첫 성구를 파싱한다(리더로 열 위치). 실패하면 nil.
+    static func parse(_ reference: String) -> ScriptureCitation? {
+        guard let (bookID, s) = splitBook(reference) else { return nil }
 
         // 장,절 파싱: "18,1-10" / "12,31-13,13" / "150" / "3,16.18"
         let ns = s as NSString
@@ -109,7 +129,7 @@ enum ScriptureReference {
         if let g4 { endChapter = g3; vEnd = g4 }
         else if let g3 { vEnd = g3 }
 
-        return ScriptureCitation(bookID: match.id, chapter: chapter,
+        return ScriptureCitation(bookID: bookID, chapter: chapter,
                                  verseStart: vStart, verseEnd: vEnd, endChapter: endChapter)
     }
 
@@ -123,12 +143,7 @@ enum ScriptureReference {
     /// 예) "예레 26,11-16.24" → [26:11-16, 26:24]
     ///     "나훔 2,1.3; 3,1-3.6-7" → [2:1, 2:3, 3:1-3, 3:6-7]
     static func segmentList(_ reference: String) -> (bookID: String, segments: [RefSegment])? {
-        var s = reference.trimmingCharacters(in: .whitespaces)
-        guard let match = aliasToID.first(where: { s.hasPrefix($0.alias) }) else { return nil }
-        s = String(s.dropFirst(match.alias.count))
-        if let paren = parentRegex {
-            s = paren.stringByReplacingMatches(in: s, range: NSRange(location: 0, length: (s as NSString).length), withTemplate: "")
-        }
+        guard let (bookID, s) = splitBook(reference) else { return nil }
         let big = Int.max
         func leadInt(_ t: Substring) -> Int? {
             let d = t.prefix { $0.isNumber }; return d.isEmpty ? nil : Int(d)
@@ -171,7 +186,7 @@ enum ScriptureReference {
             }
             cur = chap
         }
-        return segs.isEmpty ? nil : (match.id, segs)
+        return segs.isEmpty ? nil : (bookID, segs)
     }
 
     /// 강조용 VerseHighlight (불연속·여러 장·여러 인용 모두 반영).
@@ -256,7 +271,7 @@ final class LiturgyStore {
     private(set) var isLoaded = false
     /// "yyyy-MM-dd" → 하루치 독서
     private(set) var days: [String: DailyReadings] = [:]
-    /// 전례일 정체성+주기 → 독서. 파일이 없는 해(예: 2027·2028)를 다른 해 같은
+    /// 전례일 정체성+주기 → 독서. 파일이 없는 해(예: 2028)를 다른 해 같은
     /// 전례일로 재구성하는 데 쓴다. 독서는 3년(A·B·C)·2년(Ⅰ·Ⅱ) 주기로 반복된다.
     private(set) var cycleIndex: [String: [MassReading]] = [:]
 
@@ -280,12 +295,16 @@ final class LiturgyStore {
         }.value
 
         days = merged
-        // 주기 색인 구성: 각 날짜를 '전례일 정체성+주기' 키로 묶는다.
+        // 주기 색인 구성: 각 날짜를 '전례일 정체성+주기' 키로 묶는다. 같은 키가 여러 해에
+        // 있으면 그날 축일이 겹치지 않은(이름이 전례일과 같은) 가장 최근 해를 쓴다.
         var index: [String: [MassReading]] = [:]
-        for (k, v) in merged where !v.readings.isEmpty {
+        var exact: Set<String> = []
+        for (k, v) in merged.sorted(by: { $0.key > $1.key }) where !v.readings.isEmpty {
             guard let date = Self.parseKey(k) else { continue }
             let pk = Self.cycleKey(date)
-            if index[pk] == nil { index[pk] = v.readings }
+            let isExact = v.title?.hasPrefix(LiturgicalCalendar.liturgicalDayName(date)) ?? false
+            if index[pk] == nil || (isExact && !exact.contains(pk)) { index[pk] = v.readings }
+            if isExact { exact.insert(pk) }
         }
         cycleIndex = index
         isLoaded = true
@@ -328,7 +347,7 @@ final class LiturgyStore {
     /// 그 날 미사 명칭 (저장값 우선, 없으면 전례력 계산).
     func title(_ date: Date) -> String {
         if let t = stored(date)?.title, !t.isEmpty { return t }
-        return LiturgicalCalendar.commemorationName(date) ?? LiturgicalCalendar.liturgicalDayName(date)
+        return LiturgicalCalendar.liturgicalDayName(date)
     }
 
     /// 그 날 전례색 (저장값 우선, 없으면 전례력 계산).

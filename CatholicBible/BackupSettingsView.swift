@@ -13,6 +13,7 @@ struct BackupSettingsView: View {
     @Environment(\.dismiss) private var dismiss
     @State private var backupManager = BackupManager.shared
     @State private var showBackupResult = false
+    @State private var backupResultTitle = ""
     @State private var backupResultMessage = ""
     @State private var isBackuping = false
     @State private var backups: [BackupInfo] = []
@@ -42,6 +43,12 @@ struct BackupSettingsView: View {
                                 .foregroundStyle(.secondary)
                                 .font(.caption)
                         }
+                    }
+
+                    if let error = backupManager.lastBackupError {
+                        Label("최근 백업 실패: \(error)", systemImage: "exclamationmark.triangle")
+                            .font(.caption)
+                            .foregroundStyle(.red)
                     }
                 }
 
@@ -80,6 +87,16 @@ struct BackupSettingsView: View {
                             Text("폴더 선택")
                         }
                     }
+
+                    if backupManager.hasCustomBackupDirectory() {
+                        Button {
+                            backupManager.clearCustomBackupDirectory()
+                            updateBackupFolderName()
+                            loadBackups()
+                        } label: {
+                            Label("기본 폴더로 되돌리기", systemImage: "arrow.uturn.backward")
+                        }
+                    }
                 }
 
                 Section("백업 관리") {
@@ -104,7 +121,7 @@ struct BackupSettingsView: View {
             .sheet(isPresented: $showBackupList) {
                 BackupListView(backups: $backups, backupManager: backupManager, annotationStore: annotationStore)
             }
-            .alert("백업 완료", isPresented: $showBackupResult) {
+            .alert(backupResultTitle, isPresented: $showBackupResult) {
                 Button("확인") { }
             } message: {
                 Text(backupResultMessage)
@@ -117,13 +134,9 @@ struct BackupSettingsView: View {
                     switch result {
                     case .success(let urls):
                         if let selectedFolder = urls.first {
-                            if selectedFolder.startAccessingSecurityScopedResource() {
-                                DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) {
-                                    backupManager.setCustomBackupDirectory(selectedFolder)
-                                    updateBackupFolderName()
-                                    loadBackups()
-                                }
-                            }
+                            backupManager.setCustomBackupDirectory(selectedFolder)
+                            updateBackupFolderName()
+                            loadBackups()
                         }
                     case .failure(let error):
                         dprint("폴더 선택 실패: \(error)")
@@ -145,10 +158,12 @@ struct BackupSettingsView: View {
                 isBackuping = false
                 switch result {
                 case .success(let url):
+                    backupResultTitle = "백업 완료"
                     backupResultMessage = "백업이 완료되었습니다.\n위치: \(url.lastPathComponent)"
                     loadBackups()
                 case .failure(let error):
-                    backupResultMessage = "백업 실패: \(error.localizedDescription)"
+                    backupResultTitle = "백업 실패"
+                    backupResultMessage = "\(error.localizedDescription)"
                 }
                 showBackupResult = true
             }
