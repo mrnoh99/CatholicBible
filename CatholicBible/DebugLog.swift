@@ -2,17 +2,14 @@
 //  DebugLog.swift
 //  CatholicBible
 //
-//  디버그 전용 출력. 릴리스 빌드에서는 완전히 사라져(콘솔 출력도, 문자열 보간 비용도
-//  없음) 운영 빌드에 디버그 흔적이 남지 않는다. print(...)와 같은 시그니처라
-//  기존 print(...) 호출부를 이름만 dprint(...)로 바꿔 그대로 쓴다.
+//  디버그 전용 출력. @autoclosure라 릴리스 빌드에서는 문자열 보간도 일어나지 않는다.
+//  nonisolated: 백그라운드 디코딩·검색 작업에서도 호출된다.
 //
 
 import Foundation
 
-@inline(__always)
-func dprint(_ items: Any..., separator: String = " ", terminator: String = "\n") {
+nonisolated func dprint(_ message: @autoclosure () -> String) {
     #if DEBUG
-    let message = items.map { "\($0)" }.joined(separator: separator)
-    Swift.print(message, terminator: terminator)
+    print(message())
     #endif
 }

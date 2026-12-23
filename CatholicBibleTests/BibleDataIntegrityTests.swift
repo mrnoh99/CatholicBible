@@ -11,6 +11,7 @@
 import XCTest
 @testable import CatholicBible
 
+@MainActor
 final class BibleDataIntegrityTests: XCTestCase {
 
     func testNoDuplicateBookIDs() {

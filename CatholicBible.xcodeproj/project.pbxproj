@@ -478,6 +478,7 @@
 		CB1000000000000000000008 /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				DEVELOPMENT_TEAM = 9AWEB9NYHH;
@@ -492,7 +493,7 @@
 				SWIFT_EMIT_LOC_STRINGS = NO;
 				SWIFT_VERSION = 5.0;
 				TARGETED_DEVICE_FAMILY = "1,2";
-				TEST_TARGET_NAME = CatholicBible;
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/CatholicBible.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/CatholicBible";
 				XROS_DEPLOYMENT_TARGET = 26.0;
 			};
 			name = Debug;
@@ -500,6 +501,7 @@
 		CB1000000000000000000009 /* Release */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				DEVELOPMENT_TEAM = 9AWEB9NYHH;
@@ -514,7 +516,7 @@
 				SWIFT_EMIT_LOC_STRINGS = NO;
 				SWIFT_VERSION = 5.0;
 				TARGETED_DEVICE_FAMILY = "1,2";
-				TEST_TARGET_NAME = CatholicBible;
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/CatholicBible.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/CatholicBible";
 				XROS_DEPLOYMENT_TARGET = 26.0;
 			};
 			name = Release;

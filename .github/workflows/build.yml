@@ -33,23 +33,9 @@ jobs:
             -destination 'generic/platform=iOS Simulator' \
             CODE_SIGNING_ALLOWED=NO
 
-      - name: Find an iOS Simulator destination for testing
+      - name: Pick an iOS Simulator
         id: sim
-        run: |
-          set +e
-          echo "----- xcrun simctl list devices available (iOS) -----"
-          xcrun simctl list devices available
-          echo "-------------------------------------------------------"
-          # -showdestinations only offers the generic "Any iOS Simulator Device"
-          # placeholder when it can't enumerate concrete devices, so ask simctl
-          # directly for a real, bootable iOS simulator's UDID instead.
-          DEST=$(xcrun simctl list devices available -j | python3 -c "import json,sys; data=json.load(sys.stdin)['devices']; ids=[d['udid'] for rt,ds in data.items() if 'iOS' in rt for d in ds if d.get('isAvailable', True)]; print(ids[0] if ids else '')")
-          if [ -z "$DEST" ]; then
-            echo "No available iOS Simulator device found" >&2
-            exit 1
-          fi
-          echo "Using simulator udid=$DEST"
-          echo "id=$DEST" >> "$GITHUB_OUTPUT"
+        run: echo "id=$(xcrun simctl list devices available -j | python3 .github/scripts/pick_simulator.py)" >> "$GITHUB_OUTPUT"
 
       - name: Run CatholicBibleTests
         run: |
