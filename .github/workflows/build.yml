@@ -33,3 +33,25 @@ jobs:
             -sdk iphonesimulator \
             -destination 'generic/platform=iOS Simulator' \
             CODE_SIGNING_ALLOWED=NO
+
+      - name: Find an iOS Simulator destination for testing
+        id: sim
+        run: |
+          DEST=$(xcodebuild -project CatholicBible.xcodeproj -scheme CatholicBible -showdestinations 2>/dev/null \
+            | grep -o 'platform:iOS Simulator, id:[A-F0-9-]*' \
+            | head -n1 \
+            | sed -E 's/.*id:([A-F0-9-]*)/\1/')
+          if [ -z "$DEST" ]; then
+            echo "No iOS Simulator destination found" >&2
+            exit 1
+          fi
+          echo "Using simulator id=$DEST"
+          echo "id=$DEST" >> "$GITHUB_OUTPUT"
+
+      - name: Run CatholicBibleTests
+        run: |
+          xcodebuild test \
+            -project CatholicBible.xcodeproj \
+            -scheme CatholicBible \
+            -destination "id=${{ steps.sim.outputs.id }}" \
+            CODE_SIGNING_ALLOWED=NO
