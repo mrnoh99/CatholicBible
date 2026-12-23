@@ -256,7 +256,7 @@ final class LiturgyStore {
     private(set) var isLoaded = false
     /// "yyyy-MM-dd" → 하루치 독서
     private(set) var days: [String: DailyReadings] = [:]
-    /// 전례일 정체성+주기 → 독서. 파일이 없는 해(예: 2027·2028)를 다른 해 같은
+    /// 전례일 정체성+주기 → 독서. 파일이 없는 해(예: 2028)를 다른 해 같은
     /// 전례일로 재구성하는 데 쓴다. 독서는 3년(A·B·C)·2년(Ⅰ·Ⅱ) 주기로 반복된다.
     private(set) var cycleIndex: [String: [MassReading]] = [:]
 
@@ -280,12 +280,16 @@ final class LiturgyStore {
         }.value
 
         days = merged
-        // 주기 색인 구성: 각 날짜를 '전례일 정체성+주기' 키로 묶는다.
+        // 주기 색인 구성: 각 날짜를 '전례일 정체성+주기' 키로 묶는다. 같은 키가 여러 해에
+        // 있으면 그날 축일이 겹치지 않은(이름이 전례일과 같은) 가장 최근 해를 쓴다.
         var index: [String: [MassReading]] = [:]
-        for (k, v) in merged where !v.readings.isEmpty {
+        var exact: Set<String> = []
+        for (k, v) in merged.sorted(by: { $0.key > $1.key }) where !v.readings.isEmpty {
             guard let date = Self.parseKey(k) else { continue }
             let pk = Self.cycleKey(date)
-            if index[pk] == nil { index[pk] = v.readings }
+            let isExact = v.title?.hasPrefix(LiturgicalCalendar.liturgicalDayName(date)) ?? false
+            if index[pk] == nil || (isExact && !exact.contains(pk)) { index[pk] = v.readings }
+            if isExact { exact.insert(pk) }
         }
         cycleIndex = index
         isLoaded = true
@@ -328,7 +332,7 @@ final class LiturgyStore {
     /// 그 날 미사 명칭 (저장값 우선, 없으면 전례력 계산).
     func title(_ date: Date) -> String {
         if let t = stored(date)?.title, !t.isEmpty { return t }
-        return LiturgicalCalendar.commemorationName(date) ?? LiturgicalCalendar.liturgicalDayName(date)
+        return LiturgicalCalendar.liturgicalDayName(date)
     }
 
     /// 그 날 전례색 (저장값 우선, 없으면 전례력 계산).

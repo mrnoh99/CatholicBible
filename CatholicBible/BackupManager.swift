@@ -31,6 +31,7 @@ final class BackupManager {
     private static let backupFrequencyKey = "backupManager.backupFrequency"
     private static let deviceIdKey = "backupManager.deviceId"
     private static let customBackupDirKey = "backupManager.customBackupDir"
+    private static let lastErrorKey = "backupManager.lastError"
 
     var isAutoBackupEnabled: Bool {
         get {
@@ -77,6 +78,11 @@ final class BackupManager {
         }
     }
 
+    /// 가장 최근 백업이 실패했으면 그 이유
+    private(set) var lastBackupError: String? = BackupManager.defaults.string(forKey: BackupManager.lastErrorKey) {
+        didSet { Self.defaults.set(lastBackupError, forKey: Self.lastErrorKey) }
+    }
+
     private let backupDir: URL
     private let deviceId: String
     private var customBackupDir: URL?
@@ -106,6 +112,8 @@ final class BackupManager {
                 var isStale = false
                 let url = try URL(resolvingBookmarkData: bookmark, bookmarkDataIsStale: &isStale)
                 if isStale {
+                    let scoped = url.startAccessingSecurityScopedResource()
+                    defer { if scoped { url.stopAccessingSecurityScopedResource() } }
                     let newBookmark = try url.bookmarkData(options: .minimalBookmark)
                     Self.defaults.set(newBookmark, forKey: Self.customBackupDirKey)
                 }
@@ -119,6 +127,8 @@ final class BackupManager {
     // MARK: - 백업 폴더 설정
 
     func setCustomBackupDirectory(_ url: URL) {
+        let scoped = url.startAccessingSecurityScopedResource()
+        defer { if scoped { url.stopAccessingSecurityScopedResource() } }
         do {
             // 선택된 폴더에 접근 권한 확인
             _ = try url.resourceValues(forKeys: [.isDirectoryKey])
@@ -171,6 +181,13 @@ final class BackupManager {
 
     // MARK: - Private Helpers
 
+    /// 사용자가 고른 폴더는 앱을 다시 켠 뒤에는 쓸 때마다 접근 권한을 얻어야 한다.
+    private func accessingBackupDirectory<T>(_ body: () throws -> T) rethrows -> T {
+        let scoped = customBackupDir?.startAccessingSecurityScopedResource() ?? false
+        defer { if scoped { customBackupDir?.stopAccessingSecurityScopedResource() } }
+        return try body()
+    }
+
     private func copyBackupItem(from source: URL, to destination: URL) throws {
         let tempPath = destination.deletingLastPathComponent().appendingPathComponent(destination.lastPathComponent + ".tmp")
 
@@ -211,6 +228,15 @@ final class BackupManager {
     // MARK: - 백업 생성
 
     func backup(annotationStore: AnnotationStore) -> Result<URL, Error> {
+        let result = accessingBackupDirectory { writeBackup(of: annotationStore) }
+        switch result {
+        case .success: lastBackupError = nil
+        case .failure(let error): lastBackupError = error.localizedDescription
+        }
+        return result
+    }
+
+    private func writeBackup(of annotationStore: AnnotationStore) -> Result<URL, Error> {
         let timestamp = ISO8601DateFormatter().string(from: Date()).prefix(19).replacingOccurrences(of: ":", with: "-")
         let backupName = "backup_\(timestamp)"
         let selectedDir = getBackupDirectory()
@@ -265,6 +291,7 @@ final class BackupManager {
             lastBackupDate = Date()
             return .success(backupPath)
         } catch {
+            try? FileManager.default.removeItem(at: backupPath)   // 쓰다 만 백업은 남기지 않는다
             return .failure(error)
         }
     }
@@ -272,6 +299,10 @@ final class BackupManager {
     // MARK: - 백업 복원
 
     func restore(from backupPath: URL, to annotationStore: AnnotationStore) -> Result<Void, Error> {
+        accessingBackupDirectory { readBackup(at: backupPath, into: annotationStore) }
+    }
+
+    private func readBackup(at backupPath: URL, into annotationStore: AnnotationStore) -> Result<Void, Error> {
         do {
             // 책갈피 복원 (중복 방지)
             let bookmarksFile = backupPath.appendingPathComponent("bookmarks.json")
@@ -327,6 +358,10 @@ final class BackupManager {
     // MARK: - 백업 관리
 
     func listBackups() -> [BackupInfo] {
+        accessingBackupDirectory { readBackupList() }
+    }
+
+    private func readBackupList() -> [BackupInfo] {
         let selectedDir = getBackupDirectory()
         guard let contents = try? FileManager.default.contentsOfDirectory(at: selectedDir, includingPropertiesForKeys: [.contentModificationDateKey]) else {
             return []
@@ -354,7 +389,7 @@ final class BackupManager {
 
     func deleteBackup(_ backup: BackupInfo) -> Result<Void, Error> {
         do {
-            try FileManager.default.removeItem(at: backup.path)
+            try accessingBackupDirectory { try FileManager.default.removeItem(at: backup.path) }
             return .success(())
         } catch {
             return .failure(error)

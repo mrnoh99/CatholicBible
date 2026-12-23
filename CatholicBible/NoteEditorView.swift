@@ -41,6 +41,8 @@ struct NoteEditorView: View {
     @Environment(\.dismiss) private var dismiss
 
     @State private var note: Note
+    /// 마지막으로 저장한 상태. 바뀐 것이 없으면 저장하지 않는다(삭제한 노트가 닫힐 때 되살아나지 않게).
+    @State private var savedNote: Note
     @State private var photoItems: [PhotosPickerItem] = []
     @State private var videoItem: PhotosPickerItem?
     @State private var cover: NoteCover?
@@ -52,6 +54,7 @@ struct NoteEditorView: View {
         self.verse = verse
         self.verseText = verseText
         _note = State(initialValue: existing)
+        _savedNote = State(initialValue: existing)
     }
 
     var body: some View {
@@ -146,10 +149,10 @@ struct NoteEditorView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("닫기") { save(); dismiss() }
+                    Button("닫기") { finish() }
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("완료") { save(); dismiss() }.fontWeight(.semibold)
+                    Button("완료") { finish() }.fontWeight(.semibold)
                 }
             }
             // 사진 보관함 선택 처리
@@ -180,7 +183,7 @@ struct NoteEditorView: View {
                     DrawingEditor(existingData: annotations.data(for: att)) { data in
                         annotations.overwrite(att, with: data)
                         drawingRefresh += 1   // 갱신된 손글씨 다시 그리기
-                        save()
+                        annotations.save(note)   // 파일만 바뀌어도 수정 시각은 갱신
                     }
                 case .zoom(let z):
                     ZoomImageView(image: z.image)
@@ -189,10 +192,13 @@ struct NoteEditorView: View {
             .confirmationDialog("이 노트를 삭제할까요?", isPresented: $showDeleteConfirm, titleVisibility: .visible) {
                 Button("삭제", role: .destructive) {
                     annotations.delete(note)
+                    savedNote = note
                     dismiss()
                 }
             }
             .onDisappear { save() }
+            // 녹음 중에는 쓸어내려 닫지 못하게 한다. 닫기·완료 버튼은 녹음을 저장하고 닫는다.
+            .interactiveDismissDisabled(recorder.isRecording)
         }
     }
 
@@ -254,8 +260,15 @@ struct NoteEditorView: View {
     }
 
     private func save() {
-        note.verse = verse
+        guard note != savedNote else { return }
+        savedNote = note
         annotations.save(note)
+    }
+
+    private func finish() {
+        recorder.stop()
+        save()
+        dismiss()
     }
 
     private func timeString(_ t: TimeInterval) -> String {
