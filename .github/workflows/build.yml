@@ -37,10 +37,15 @@ jobs:
       - name: Find an iOS Simulator destination for testing
         id: sim
         run: |
-          DEST=$(xcodebuild -project CatholicBible.xcodeproj -scheme CatholicBible -showdestinations 2>/dev/null \
-            | grep -o 'platform:iOS Simulator, id:[A-F0-9-]*' \
+          set +e
+          xcodebuild -project CatholicBible.xcodeproj -scheme CatholicBible -showdestinations > /tmp/destinations.txt 2>&1
+          echo "exit code: $?"
+          echo "----- raw -showdestinations output -----"
+          cat /tmp/destinations.txt
+          echo "------------------------------------------"
+          DEST=$(grep -o 'platform:iOS Simulator,[^}]*id:[A-F0-9-]*' /tmp/destinations.txt \
             | head -n1 \
-            | sed -E 's/.*id:([A-F0-9-]*)/\1/')
+            | sed -E 's/.*id:([A-F0-9-]*).*/\1/')
           if [ -z "$DEST" ]; then
             echo "No iOS Simulator destination found" >&2
             exit 1
